@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { parseSalesCsv } from "./csv.js";
 import {
   ArrowUpRight,
   BarChart3,
@@ -29,7 +30,7 @@ import {
 } from "./icons.jsx";
 import "./styles.css";
 
-const products = [
+const initialProducts = [
   { name: "Fone Wave Pro", category: "Áudio", units: 412, revenue: 134960, color: "#6c5ce7" },
   { name: "Smartwatch Pulse", category: "Wearables", units: 356, revenue: 106800, color: "#2f80ed" },
   { name: "Caixa Sound Mini", category: "Áudio", units: 298, revenue: 74500, color: "#1dbb8a" },
@@ -51,41 +52,60 @@ function formatMoney(value) {
   }).format(value);
 }
 
-function createAnswer(question) {
+function formatNumber(value) {
+  return new Intl.NumberFormat("pt-BR").format(value);
+}
+
+function createAnswer(question, productData = initialProducts) {
   const normalized = question.toLocaleLowerCase("pt-BR");
+  const bestProduct = [...productData].sort((a, b) => b.units - a.units)[0];
+  const totalRevenue = productData.reduce((sum, product) => sum + product.revenue, 0);
+  const totalUnits = productData.reduce((sum, product) => sum + product.units, 0);
+  const categories = productData.reduce((result, product) => {
+    result[product.category] = (result[product.category] || 0) + product.revenue;
+    return result;
+  }, {});
+  const [topCategory = "Sem categoria", topCategoryRevenue = 0] = Object.entries(categories)
+    .sort((a, b) => b[1] - a[1])[0] || [];
+  const categoryShare = totalRevenue ? Math.round((topCategoryRevenue / totalRevenue) * 100) : 0;
+  const productShare = totalRevenue ? Math.round((bestProduct.revenue / totalRevenue) * 100) : 0;
 
   if (normalized.includes("categoria") || normalized.includes("categorias")) {
     return {
       eyebrow: "Comparativo por categoria",
-      title: "Áudio lidera as vendas do período",
-      body: "A categoria Áudio representa 43% da receita analisada. Ela ficou R$ 71 mil acima de Acessórios, impulsionada pelo Fone Wave Pro.",
-      highlight: "43% da receita",
+      title: `${topCategory} lidera a receita do período`,
+      body: totalRevenue
+        ? `A categoria ${topCategory} representa ${categoryShare}% da receita analisada, com ${formatMoney(topCategoryRevenue)}.`
+        : `A planilha não possui valores de receita. Ainda posso comparar as categorias pela quantidade vendida.`,
+      highlight: totalRevenue ? `${categoryShare}% da receita` : `${formatNumber(totalUnits)} unidades`,
     };
   }
 
   if (normalized.includes("fatur") || normalized.includes("receita")) {
     return {
       eyebrow: "Resumo financeiro",
-      title: "A receita cresceu 12,4% neste mês",
-      body: "O total chegou a R$ 487.240. O crescimento veio principalmente de Áudio e Wearables, que juntos geraram 67% da receita.",
-      highlight: "+12,4% no mês",
+      title: totalRevenue ? `A receita total foi de ${formatMoney(totalRevenue)}` : "A planilha não possui uma coluna de receita",
+      body: totalRevenue
+        ? `${topCategory} foi a categoria com maior participação. Ela gerou ${categoryShare}% de toda a receita carregada.`
+        : 'Adicione uma coluna chamada "receita" para receber a análise financeira.',
+      highlight: totalRevenue ? `${formatMoney(totalRevenue)}` : "Receita não informada",
     };
   }
 
   if (normalized.includes("região") || normalized.includes("regiao")) {
     return {
       eyebrow: "Análise regional",
-      title: "A região Sudeste ficou em primeiro lugar",
-      body: "O Sudeste concentrou 46% das vendas. O Sul aparece na segunda posição, com 24%, e teve a maior alta em comparação ao mês anterior.",
-      highlight: "46% no Sudeste",
+      title: "Ainda não encontrei a região nos dados",
+      body: 'A planilha atual contém produto, categoria, unidades e receita. Incluiremos a coluna "região" em uma próxima melhoria.',
+      highlight: "Coluna região ausente",
     };
   }
 
   return {
     eyebrow: "Produto com melhor desempenho",
-    title: "Fone Wave Pro foi o campeão de vendas",
-    body: "Foram 412 unidades vendidas e R$ 134.960 em receita. Isso representa 28% do faturamento analisado e uma alta de 18% sobre o mês anterior.",
-    highlight: "412 unidades",
+    title: `${bestProduct.name} foi o campeão de vendas`,
+    body: `Foram ${formatNumber(bestProduct.units)} unidades vendidas${bestProduct.revenue ? ` e ${formatMoney(bestProduct.revenue)} em receita` : ""}. ${totalRevenue ? `Isso representa ${productShare}% da receita analisada.` : ""}`,
+    highlight: `${formatNumber(bestProduct.units)} unidades`,
   };
 }
 
@@ -164,15 +184,27 @@ function MetricCard({ icon: Icon, label, value, change, tone }) {
 }
 
 function App() {
+  const [products, setProducts] = useState(initialProducts);
   const [question, setQuestion] = useState("");
-  const [answer, setAnswer] = useState(() => createAnswer("produto"));
+  const [answer, setAnswer] = useState(() => createAnswer("produto", initialProducts));
   const [loading, setLoading] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [fileName, setFileName] = useState("vendas_2026.csv");
   const [notice, setNotice] = useState("");
+  const [noticeType, setNoticeType] = useState("success");
   const inputRef = useRef(null);
 
-  const maxUnits = useMemo(() => Math.max(...products.map((item) => item.units)), []);
+  const maxUnits = useMemo(() => Math.max(...products.map((item) => item.units)), [products]);
+  const summary = useMemo(() => {
+    const revenue = products.reduce((sum, product) => sum + product.revenue, 0);
+    const units = products.reduce((sum, product) => sum + product.units, 0);
+    return {
+      revenue,
+      units,
+      products: products.length,
+      average: units ? revenue / units : 0,
+    };
+  }, [products]);
 
   function submitQuestion(event, example) {
     event?.preventDefault();
@@ -185,18 +217,31 @@ function App() {
     setQuestion(nextQuestion);
     setLoading(true);
     window.setTimeout(() => {
-      setAnswer(createAnswer(nextQuestion));
+      setAnswer(createAnswer(nextQuestion, products));
       setLoading(false);
       setQuestion("");
     }, 650);
   }
 
-  function handleFile(event) {
+  async function handleFile(event) {
     const file = event.target.files?.[0];
     if (!file) return;
-    setFileName(file.name);
-    setNotice(`${file.name} foi conectado ao painel.`);
-    window.setTimeout(() => setNotice(""), 3500);
+    try {
+      if (!file.name.toLowerCase().endsWith(".csv")) {
+        throw new Error("Nesta versão, escolha um arquivo CSV.");
+      }
+      const parsedProducts = parseSalesCsv(await file.text());
+      setProducts(parsedProducts);
+      setFileName(file.name);
+      setAnswer(createAnswer("produto", parsedProducts));
+      setNoticeType("success");
+      setNotice(`${file.name} foi conectado: ${formatNumber(parsedProducts.length)} produtos encontrados.`);
+    } catch (error) {
+      setNoticeType("error");
+      setNotice(error.message || "Não consegui ler esse arquivo.");
+    }
+    event.target.value = "";
+    window.setTimeout(() => setNotice(""), 5000);
   }
 
   return (
@@ -212,7 +257,7 @@ function App() {
             <button className="period-button"><Clock3 size={16} /> Este mês <ChevronDown size={15} /></button>
             <label className="upload-button">
               <Upload size={17} /> Conectar arquivo
-              <input type="file" accept=".csv,.xlsx,.xls" onChange={handleFile} />
+              <input type="file" accept=".csv,text/csv" onChange={handleFile} />
             </label>
           </div>
         </header>
@@ -251,14 +296,15 @@ function App() {
               {queryExamples.map((example) => (
                 <button key={example} onClick={(event) => submitQuestion(event, example)}>{example}</button>
               ))}
+              <a href="/modelo-vendas.csv" download>Baixar modelo CSV</a>
             </div>
           </section>
 
           <section className="metrics-grid" aria-label="Indicadores do mês">
-            <MetricCard icon={CircleDollarSign} label="Receita total" value="R$ 487.240" change="12,4%" tone="violet" />
-            <MetricCard icon={ShoppingBag} label="Pedidos" value="1.842" change="8,1%" tone="blue" />
-            <MetricCard icon={Users} label="Novos clientes" value="326" change="6,8%" tone="green" />
-            <MetricCard icon={Package} label="Ticket médio" value="R$ 264,52" change="4,0%" tone="orange" />
+            <MetricCard icon={CircleDollarSign} label="Receita total" value={formatMoney(summary.revenue)} change="dados atuais" tone="violet" />
+            <MetricCard icon={ShoppingBag} label="Unidades vendidas" value={formatNumber(summary.units)} change="dados atuais" tone="blue" />
+            <MetricCard icon={Users} label="Produtos" value={formatNumber(summary.products)} change="no arquivo" tone="green" />
+            <MetricCard icon={Package} label="Receita por unidade" value={formatMoney(summary.average)} change="média" tone="orange" />
           </section>
 
           <section className="dashboard-grid">
@@ -300,7 +346,7 @@ function App() {
                   </div>
                 </div>
               )}
-              <div className="insight-foot"><span>Com base em 1.842 registros</span><button>Como chegamos nisso?</button></div>
+              <div className="insight-foot"><span>Com base em {formatNumber(summary.products)} produtos</span><button>Como chegamos nisso?</button></div>
             </article>
           </section>
 
@@ -310,7 +356,10 @@ function App() {
           </footer>
         </div>
 
-        {notice && <div className="toast"><Check size={18} /><span>{notice}</span></div>}
+        {notice && <div className={`toast ${noticeType === "error" ? "error" : ""}`}>
+          {noticeType === "error" ? <X size={18} /> : <Check size={18} />}
+          <span>{notice}</span>
+        </div>}
       </main>
     </div>
   );
