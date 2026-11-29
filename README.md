@@ -27,3 +27,15 @@ python app.py
 ```
 
 A API cria automaticamente `backend/datascope.db` e a tabela `vendas`. No modo local, o React identifica a API e envia as perguntas para consultas SQL. A interface publicada mantém o modo do navegador quando a API Python não estiver ligada.
+
+## Conectar uma API de vendas
+
+Sem configuração, o botão **Sincronizar API** carrega dados de demonstração. Para buscar uma API JSON externa antes de iniciar o Python:
+
+```powershell
+$env:SALES_API_URL = "https://api.exemplo.com/vendas"
+$env:SALES_API_TOKEN = "seu-token-opcional"
+python backend/app.py
+```
+
+A resposta pode ser uma lista de vendas ou um objeto com a chave `sales`. Cada venda aceita os campos `produto`, `categoria`, `unidades` e `receita`, além dos nomes equivalentes em inglês. O endpoint `POST /api/sources/sales/sync` busca, organiza e grava os produtos no SQLite.

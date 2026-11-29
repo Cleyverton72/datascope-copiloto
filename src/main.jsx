@@ -38,6 +38,16 @@ const initialProducts = [
   { name: "Mouse Move", category: "Acessórios", units: 221, revenue: 48620, color: "#e96d8c" },
 ];
 
+const apiDemoProducts = [
+  { name: "Notebook Air 14", category: "Informática", units: 518, revenue: 181300, color: "#6c5ce7" },
+  { name: "Monitor View 27", category: "Informática", units: 402, revenue: 128640, color: "#2f80ed" },
+  { name: "Câmera Focus", category: "Imagem", units: 337, revenue: 97730, color: "#1dbb8a" },
+  { name: "Hub Connect", category: "Acessórios", units: 291, revenue: 55290, color: "#f2a93b" },
+  { name: "Luminária Beam", category: "Casa", units: 246, revenue: 34440, color: "#e96d8c" },
+];
+
+const chartColors = ["#6c5ce7", "#2f80ed", "#1dbb8a", "#f2a93b", "#e96d8c"];
+
 const queryExamples = [
   "Qual produto vendeu mais este mês?",
   "Como está o faturamento?",
@@ -56,6 +66,16 @@ function formatMoney(value) {
 
 function formatNumber(value) {
   return new Intl.NumberFormat("pt-BR").format(value);
+}
+
+function mapApiProducts(products) {
+  return products.map((product, index) => ({
+    name: product.produto,
+    category: product.categoria,
+    units: Number(product.unidades),
+    revenue: Number(product.receita),
+    color: chartColors[index % chartColors.length],
+  }));
 }
 
 function createAnswer(question, productData = initialProducts) {
@@ -120,7 +140,7 @@ function Logo() {
   );
 }
 
-function Sidebar({ open, onClose, fileName, apiStatus }) {
+function Sidebar({ open, onClose, fileName, apiStatus, salesApiSynced }) {
   const nav = [
     [LayoutDashboard, "Visão geral", true],
     [MessageSquareText, "Perguntar aos dados"],
@@ -166,6 +186,14 @@ function Sidebar({ open, onClose, fileName, apiStatus }) {
           </div>
           <span className="sql-badge">SQL</span>
         </div>
+        <div className="source-card api-source">
+          <span className="source-icon api"><Plug size={19} /></span>
+          <div>
+            <strong>API Vendas</strong>
+            <small><i className={salesApiSynced ? "" : "waiting"} /> {salesApiSynced ? "Sincronizada agora" : "Pronta para conectar"}</small>
+          </div>
+          <span className="api-badge">API</span>
+        </div>
       </div>
 
       <div className="sidebar-bottom">
@@ -203,6 +231,8 @@ function App() {
   const [notice, setNotice] = useState("");
   const [noticeType, setNoticeType] = useState("success");
   const [apiStatus, setApiStatus] = useState("offline");
+  const [salesApiSynced, setSalesApiSynced] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const inputRef = useRef(null);
 
   const maxUnits = useMemo(() => Math.max(...products.map((item) => item.units)), [products]);
@@ -275,6 +305,7 @@ function App() {
       }
       setProducts(parsedProducts);
       setFileName(file.name);
+      setSalesApiSynced(false);
       setAnswer(createAnswer("produto", parsedProducts));
       setNoticeType("success");
       setNotice(`${file.name} foi conectado: ${formatNumber(parsedProducts.length)} produtos encontrados${apiStatus === "online" ? " e gravados no SQL" : ""}.`);
@@ -286,9 +317,46 @@ function App() {
     window.setTimeout(() => setNotice(""), 5000);
   }
 
+  async function syncSalesApi() {
+    setSyncing(true);
+    setNotice("");
+    try {
+      let syncedProducts;
+      let sourceLabel;
+
+      if (apiStatus === "online") {
+        const response = await fetch(`${apiUrl}/api/sources/sales/sync`, { method: "POST" });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "A API de vendas não respondeu.");
+        syncedProducts = mapApiProducts(result.products);
+        sourceLabel = result.source === "demo" ? "API Vendas — demonstração" : "API Vendas — externa";
+      } else {
+        await new Promise((resolve) => window.setTimeout(resolve, 700));
+        syncedProducts = apiDemoProducts;
+        sourceLabel = "API Vendas — demonstração";
+      }
+
+      setProducts(syncedProducts);
+      setFileName(sourceLabel);
+      setSalesApiSynced(true);
+      setAnswer({
+        ...createAnswer("produto", syncedProducts),
+        eyebrow: "Sincronização da API concluída",
+      });
+      setNoticeType("success");
+      setNotice(`${formatNumber(syncedProducts.length)} produtos recebidos da API e enviados para o painel${apiStatus === "online" ? " e para o SQLite" : ""}.`);
+    } catch (error) {
+      setNoticeType("error");
+      setNotice(error.message || "Não consegui sincronizar a API de vendas.");
+    } finally {
+      setSyncing(false);
+      window.setTimeout(() => setNotice(""), 5000);
+    }
+  }
+
   return (
     <div className="app-shell">
-      <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} fileName={fileName} apiStatus={apiStatus} />
+      <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} fileName={fileName} apiStatus={apiStatus} salesApiSynced={salesApiSynced} />
       {menuOpen && <button className="backdrop" onClick={() => setMenuOpen(false)} aria-label="Fechar menu" />}
 
       <main className="main-content">
@@ -297,6 +365,9 @@ function App() {
           <div className="breadcrumb"><span>DataScope</span><b>/</b><strong>Visão geral</strong></div>
           <div className="top-actions">
             <button className="period-button"><Clock3 size={16} /> Este mês <ChevronDown size={15} /></button>
+            <button className="sync-button" onClick={syncSalesApi} disabled={syncing}>
+              <Plug size={17} /> {syncing ? "Sincronizando..." : "Sincronizar API"}
+            </button>
             <label className="upload-button">
               <Upload size={17} /> Conectar arquivo
               <input type="file" accept=".csv,text/csv" onChange={handleFile} />

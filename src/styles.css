@@ -49,11 +49,13 @@ button { cursor: pointer; }
 .source-card + .source-card { margin-top: 8px; }
 .source-icon { display: grid; place-items: center; width: 35px; height: 35px; color: #61d7a6; background: rgba(31,190,136,.12); border-radius: 9px; }
 .source-icon.sql { color: #9b8cf6; background: rgba(108,92,231,.16); }
+.source-icon.api { color: #5aa9ff; background: rgba(47,128,237,.16); }
 .source-card strong { display: block; max-width: 120px; overflow: hidden; color: #edf1f8; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .source-card small { display: flex; align-items: center; gap: 5px; margin-top: 4px; color: #7f8aa3; font-size: 10px; }
 .source-card small i, .data-footer i { width: 6px; height: 6px; background: #36ca92; border-radius: 50%; box-shadow: 0 0 0 3px rgba(54,202,146,.12); }
 .source-card small i.waiting { background: #f2a93b; box-shadow: 0 0 0 3px rgba(242,169,59,.12); }
 .sql-badge { padding: 4px 6px; color: #bcb2ff; background: rgba(108,92,231,.14); border-radius: 5px; font-size: 10px; font-weight: 800; letter-spacing: .04em; }
+.api-badge { padding: 4px 6px; color: #8bc5ff; background: rgba(47,128,237,.14); border-radius: 5px; font-size: 10px; font-weight: 800; letter-spacing: .04em; }
 .sidebar-bottom { display: grid; gap: 8px; margin-top: auto; }
 .user-card { display: grid; grid-template-columns: 35px 1fr auto; gap: 10px; align-items: center; padding: 12px 10px 4px; border-top: 1px solid rgba(255,255,255,.08); }
 .avatar { display: grid; place-items: center; width: 35px; height: 35px; color: #fff; background: #6c5ce7; border-radius: 10px; font-size: 12px; font-weight: 800; }
@@ -67,7 +69,10 @@ button { cursor: pointer; }
 .breadcrumb b { color: #d7dae2; }
 .breadcrumb strong { color: #343c4e; }
 .top-actions { display: flex; gap: 10px; }
-.period-button, .upload-button { display: flex; align-items: center; gap: 8px; min-height: 39px; padding: 0 13px; color: #424b5e; background: #fff; border: 1px solid #dde1e9; border-radius: 9px; font-size: 13px; font-weight: 650; }
+.period-button, .sync-button, .upload-button { display: flex; align-items: center; gap: 8px; min-height: 39px; padding: 0 13px; color: #424b5e; background: #fff; border: 1px solid #dde1e9; border-radius: 9px; font-size: 13px; font-weight: 650; }
+.sync-button { color: #5848d2; background: #f5f3ff; border-color: #ded9ff; }
+.sync-button:hover { color: #fff; background: #6554df; border-color: #6554df; }
+.sync-button:disabled { cursor: wait; opacity: .68; }
 .upload-button { color: #fff; background: var(--violet); border-color: var(--violet); box-shadow: 0 7px 16px rgba(108,92,231,.2); }
 .upload-button:hover { background: var(--violet-dark); }
 .upload-button input { display: none; }
@@ -186,6 +191,8 @@ button { cursor: pointer; }
   .backdrop { position: fixed; inset: 0; z-index: 20; display: block; width: 100%; background: rgba(9,14,27,.48); border: 0; }
   .topbar { padding: 0 20px; }
   .breadcrumb span, .breadcrumb b { display: none; }
+  .sync-button { font-size: 0; }
+  .sync-button svg { width: 19px; height: 19px; }
   .page-wrap { width: min(100% - 32px, 700px); padding-top: 25px; }
   .hero { min-height: 285px; padding: 35px 32px; }
   .hero-orbit { display: none; }

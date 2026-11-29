@@ -5,7 +5,10 @@ import io
 import os
 import sqlite3
 import unicodedata
+import json
 from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 from flask import Flask, jsonify, request
 from flask_cors import CORS
@@ -22,6 +25,14 @@ PRODUTOS_INICIAIS = [
     {"produto": "Caixa Sound Mini", "categoria": "Áudio", "unidades": 298, "receita": 74500},
     {"produto": "Teclado Flow", "categoria": "Acessórios", "unidades": 265, "receita": 68900},
     {"produto": "Mouse Move", "categoria": "Acessórios", "unidades": 221, "receita": 48620},
+]
+
+VENDAS_API_DEMO = [
+    {"produto": "Notebook Air 14", "categoria": "Informática", "unidades": 518, "receita": 181300},
+    {"produto": "Monitor View 27", "categoria": "Informática", "unidades": 402, "receita": 128640},
+    {"produto": "Câmera Focus", "categoria": "Imagem", "unidades": 337, "receita": 97730},
+    {"produto": "Hub Connect", "categoria": "Acessórios", "unidades": 291, "receita": 55290},
+    {"produto": "Luminária Beam", "categoria": "Casa", "unidades": 246, "receita": 34440},
 ]
 
 
@@ -108,6 +119,51 @@ def moeda(valor):
     return f"R$ {valor:,.0f}".replace(",", ".")
 
 
+def normalizar_vendas_api(conteudo):
+    """Transforma formatos conhecidos de APIs em produtos do DataScope."""
+    vendas = conteudo.get("sales", conteudo.get("vendas", [])) if isinstance(conteudo, dict) else conteudo
+    if not isinstance(vendas, list):
+        raise ValueError('A resposta deve ser uma lista ou possuir a chave "sales".')
+
+    agrupados = {}
+    for venda in vendas:
+        if not isinstance(venda, dict):
+            continue
+        nome = str(venda.get("produto") or venda.get("product") or venda.get("name") or "").strip()
+        if not nome:
+            continue
+        produto = agrupados.setdefault(nome, {
+            "produto": nome,
+            "categoria": str(venda.get("categoria") or venda.get("category") or "Sem categoria").strip(),
+            "unidades": 0,
+            "receita": 0,
+        })
+        produto["unidades"] += numero(venda.get("unidades", venda.get("units", venda.get("quantity", 0))))
+        produto["receita"] += numero(venda.get("receita", venda.get("revenue", venda.get("total", 0))))
+
+    produtos = sorted(agrupados.values(), key=lambda produto: produto["unidades"], reverse=True)
+    if not produtos:
+        raise ValueError("A API não enviou vendas válidas.")
+    return produtos
+
+
+def buscar_vendas_api():
+    """Busca uma API configurada ou usa dados de demonstração."""
+    endereco = os.environ.get("SALES_API_URL", "").strip()
+    if not endereco:
+        return normalizar_vendas_api(VENDAS_API_DEMO), "demo"
+
+    cabecalhos = {"Accept": "application/json", "User-Agent": "DataScope/1.0"}
+    token = os.environ.get("SALES_API_TOKEN", "").strip()
+    if token:
+        cabecalhos["Authorization"] = f"Bearer {token}"
+
+    requisicao = Request(endereco, headers=cabecalhos)
+    with urlopen(requisicao, timeout=10) as resposta:
+        conteudo = json.loads(resposta.read().decode("utf-8"))
+    return normalizar_vendas_api(conteudo), "external"
+
+
 @app.get("/api/health")
 def health():
     """Confirma que a API e o banco SQL estão funcionando."""
@@ -130,6 +186,36 @@ def sql_status():
 def sql_products():
     """Devolve os produtos consultados no banco."""
     return jsonify({"products": listar_produtos()})
+
+
+@app.get("/api/sources")
+def sources():
+    """Lista as fontes que podem alimentar o painel."""
+    return jsonify({
+        "sources": [
+            {"id": "sqlite", "name": "SQLite", "status": "connected"},
+            {
+                "id": "sales-api",
+                "name": "API Vendas",
+                "status": "configured" if os.environ.get("SALES_API_URL") else "demo",
+            },
+        ]
+    })
+
+
+@app.post("/api/sources/sales/sync")
+def sync_sales_api():
+    """Busca vendas por API e substitui os registros do SQLite."""
+    try:
+        produtos, origem = buscar_vendas_api()
+        salvar_produtos(produtos)
+        return jsonify({
+            "message": "API de vendas sincronizada com o SQLite.",
+            "source": origem,
+            "products": produtos,
+        })
+    except (HTTPError, URLError, TimeoutError, json.JSONDecodeError, ValueError) as erro:
+        return jsonify({"error": f"Não consegui ler a API de vendas: {erro}"}), 502
 
 
 @app.post("/api/upload")
