@@ -188,6 +188,37 @@ def sql_products():
     return jsonify({"products": listar_produtos()})
 
 
+@app.get("/api/reports/summary")
+def report_summary():
+    """Prepara os totais do relatório usando consultas SQL."""
+    with conectar() as conexao:
+        resumo = conexao.execute(
+            "SELECT COUNT(*) AS produtos, SUM(unidades) AS unidades, SUM(receita) AS receita FROM vendas"
+        ).fetchone()
+        categorias = conexao.execute(
+            """
+            SELECT categoria, SUM(unidades) AS unidades, SUM(receita) AS receita
+            FROM vendas
+            GROUP BY categoria
+            ORDER BY receita DESC
+            """
+        ).fetchall()
+        produtos = conexao.execute(
+            """
+            SELECT produto, categoria, unidades, receita
+            FROM vendas
+            ORDER BY receita DESC
+            """
+        ).fetchall()
+
+    return jsonify({
+        "summary": dict(resumo),
+        "categories": [dict(categoria) for categoria in categorias],
+        "products": [dict(produto) for produto in produtos],
+        "generated_by": "Python + SQLite",
+    })
+
+
 @app.get("/api/sources")
 def sources():
     """Lista as fontes que podem alimentar o painel."""

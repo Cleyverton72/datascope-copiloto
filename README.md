@@ -43,3 +43,7 @@ A resposta pode ser uma lista de vendas ou um objeto com a chave `sales`. Cada v
 ## Tela Fontes de dados
 
 O item **Fontes de dados** do menu abre a central de conexões. Nela, o usuário pode trocar a planilha CSV, conferir o estado do SQLite e sincronizar a API de vendas. Tokens continuam somente no servidor Python.
+
+## Relatórios
+
+O item **Relatórios** abre o resumo de receita, unidades, categorias e produtos. Quando a API Python está ligada, `GET /api/reports/summary` prepara os totais com SQL. O relatório também pode ser baixado em CSV pelo navegador.

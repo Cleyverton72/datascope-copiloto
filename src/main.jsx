@@ -10,6 +10,7 @@ import {
   CircleDollarSign,
   Clock3,
   Database,
+  Download,
   FileSpreadsheet,
   HelpCircle,
   LayoutDashboard,
@@ -144,7 +145,7 @@ function Sidebar({ open, onClose, fileName, apiStatus, salesApiSynced, activeVie
   const nav = [
     [LayoutDashboard, "Visão geral", "overview"],
     [MessageSquareText, "Perguntar aos dados", "overview"],
-    [BarChart3, "Relatórios", "overview"],
+    [BarChart3, "Relatórios", "reports"],
     [Database, "Fontes de dados", "sources"],
   ];
 
@@ -159,7 +160,7 @@ function Sidebar({ open, onClose, fileName, apiStatus, salesApiSynced, activeVie
         <p className="nav-label">Workspace</p>
         {nav.map(([Icon, label, view]) => (
           <button
-            className={`nav-item ${activeView === view && (label === "Visão geral" || view === "sources") ? "active" : ""}`}
+            className={`nav-item ${activeView === view && (label === "Visão geral" || view === "sources" || view === "reports") ? "active" : ""}`}
             key={label}
             onClick={() => onNavigate(view)}
           >
@@ -313,6 +314,95 @@ function SourcesView({ fileName, apiStatus, salesApiSynced, productCount, syncin
   );
 }
 
+function ReportsView({ products, summary, fileName, pythonReport, onDownload, onBack }) {
+  const categories = useMemo(() => {
+    const grouped = products.reduce((result, product) => {
+      const current = result[product.category] || { name: product.category, units: 0, revenue: 0 };
+      current.units += product.units;
+      current.revenue += product.revenue;
+      result[product.category] = current;
+      return result;
+    }, {});
+    return Object.values(grouped).sort((a, b) => b.revenue - a.revenue);
+  }, [products]);
+
+  const maxCategoryRevenue = Math.max(...categories.map((category) => category.revenue), 1);
+  const bestProduct = [...products].sort((a, b) => b.revenue - a.revenue)[0];
+
+  return (
+    <div className="reports-page">
+      <section className="report-heading">
+        <div>
+          <span className="eyebrow"><BarChart3 size={15} /> Análise do período</span>
+          <h1>Relatório de vendas</h1>
+          <p>Veja os resultados organizados e baixe uma cópia para usar fora do DataScope.</p>
+        </div>
+        <div className="report-heading-actions">
+          <span className={`report-engine ${pythonReport ? "online" : ""}`}>
+            <Database size={15} /> {pythonReport ? pythonReport.generated_by : "Análise no navegador"}
+          </span>
+          <button onClick={onDownload}><Download size={17} /> Baixar relatório CSV</button>
+        </div>
+      </section>
+
+      <section className="report-kpis" aria-label="Resumo do relatório">
+        <div><span>Receita analisada</span><strong>{formatMoney(summary.revenue)}</strong><small>Fonte: {fileName}</small></div>
+        <div><span>Unidades vendidas</span><strong>{formatNumber(summary.units)}</strong><small>Somadas no período</small></div>
+        <div><span>Produto líder</span><strong>{bestProduct.name}</strong><small>{formatMoney(bestProduct.revenue)} em receita</small></div>
+      </section>
+
+      <section className="report-layout">
+        <article className="report-panel category-report">
+          <div className="report-panel-head">
+            <div><span>Comparação</span><h2>Receita por categoria</h2></div>
+            <small>{categories.length} categorias</small>
+          </div>
+          <div className="category-bars">
+            {categories.map((category, index) => (
+              <div className="category-row" key={category.name}>
+                <div><strong>{category.name}</strong><span>{formatNumber(category.units)} unidades</span></div>
+                <div className="category-track"><span style={{ width: `${(category.revenue / maxCategoryRevenue) * 100}%`, background: chartColors[index % chartColors.length] }} /></div>
+                <strong>{formatMoney(category.revenue)}</strong>
+              </div>
+            ))}
+          </div>
+        </article>
+
+        <article className="report-panel report-insight">
+          <span className="report-insight-icon"><Sparkles size={22} /></span>
+          <span className="source-type">Destaque do relatório</span>
+          <h2>{bestProduct.name} lidera a receita</h2>
+          <p>O produto gerou {formatMoney(bestProduct.revenue)} e representa {summary.revenue ? Math.round((bestProduct.revenue / summary.revenue) * 100) : 0}% da receita analisada.</p>
+          <div><small>Volume vendido</small><strong>{formatNumber(bestProduct.units)} unidades</strong></div>
+        </article>
+      </section>
+
+      <section className="report-panel product-table-panel">
+        <div className="report-panel-head">
+          <div><span>Detalhamento</span><h2>Produtos do relatório</h2></div>
+          <button onClick={onBack}>Ver painel</button>
+        </div>
+        <div className="table-scroll">
+          <table className="product-table">
+            <thead><tr><th>Produto</th><th>Categoria</th><th>Unidades</th><th>Receita</th><th>Participação</th></tr></thead>
+            <tbody>
+              {[...products].sort((a, b) => b.revenue - a.revenue).map((product) => (
+                <tr key={product.name}>
+                  <td><i style={{ background: product.color }} /> <strong>{product.name}</strong></td>
+                  <td>{product.category}</td>
+                  <td>{formatNumber(product.units)}</td>
+                  <td>{formatMoney(product.revenue)}</td>
+                  <td>{summary.revenue ? Math.round((product.revenue / summary.revenue) * 100) : 0}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function App() {
   const [products, setProducts] = useState(initialProducts);
   const [question, setQuestion] = useState("");
@@ -326,6 +416,7 @@ function App() {
   const [salesApiSynced, setSalesApiSynced] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [activeView, setActiveView] = useState("overview");
+  const [pythonReport, setPythonReport] = useState(null);
   const inputRef = useRef(null);
 
   const maxUnits = useMemo(() => Math.max(...products.map((item) => item.units)), [products]);
@@ -349,6 +440,20 @@ function App() {
       })
       .catch(() => setApiStatus("offline"));
   }, []);
+
+  useEffect(() => {
+    if (activeView !== "reports" || apiStatus !== "online") {
+      setPythonReport(null);
+      return;
+    }
+    fetch(`${apiUrl}/api/reports/summary`)
+      .then((response) => {
+        if (!response.ok) throw new Error("Relatório Python indisponível");
+        return response.json();
+      })
+      .then(setPythonReport)
+      .catch(() => setPythonReport(null));
+  }, [activeView, apiStatus]);
 
   async function submitQuestion(event, example) {
     event?.preventDefault();
@@ -453,6 +558,23 @@ function App() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  function downloadReport() {
+    const header = ["produto", "categoria", "unidades", "receita"];
+    const rows = products.map((product) => [product.name, product.category, product.units, product.revenue]);
+    const csv = [header, ...rows]
+      .map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(","))
+      .join("\n");
+    const url = URL.createObjectURL(new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "relatorio-datascope.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+    setNoticeType("success");
+    setNotice("Relatório CSV preparado para download.");
+    window.setTimeout(() => setNotice(""), 4000);
+  }
+
   return (
     <div className="app-shell">
       <Sidebar
@@ -469,7 +591,7 @@ function App() {
       <main className="main-content">
         <header className="topbar">
           <button className="icon-button menu-button" onClick={() => setMenuOpen(true)} aria-label="Abrir menu"><Menu size={22} /></button>
-          <div className="breadcrumb"><span>DataScope</span><b>/</b><strong>{activeView === "sources" ? "Fontes de dados" : "Visão geral"}</strong></div>
+          <div className="breadcrumb"><span>DataScope</span><b>/</b><strong>{activeView === "sources" ? "Fontes de dados" : activeView === "reports" ? "Relatórios" : "Visão geral"}</strong></div>
           <div className="top-actions">
             <button className="period-button"><Clock3 size={16} /> Este mês <ChevronDown size={15} /></button>
             <button className="sync-button" onClick={syncSalesApi} disabled={syncing}>
@@ -492,6 +614,17 @@ function App() {
               syncing={syncing}
               onFile={handleFile}
               onSync={syncSalesApi}
+              onBack={() => navigateTo("overview")}
+            />
+          </div>
+        ) : activeView === "reports" ? (
+          <div className="page-wrap reports-wrap">
+            <ReportsView
+              products={products}
+              summary={summary}
+              fileName={fileName}
+              pythonReport={pythonReport}
+              onDownload={downloadReport}
               onBack={() => navigateTo("overview")}
             />
           </div>

@@ -29,6 +29,7 @@ export const ChevronDown = icon(<path d="m6 9 6 6 6-6"/>);
 export const CircleDollarSign = icon(<><circle cx="12" cy="12" r="9"/><path d="M16 8h-6a2 2 0 0 0 0 4h4a2 2 0 0 1 0 4H8"/><path d="M12 6v12"/></>);
 export const Clock3 = icon(<><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>);
 export const Database = icon(<><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></>);
+export const Download = icon(<><path d="M12 4v12M7 11l5 5 5-5"/><path d="M5 20h14"/></>);
 export const FileSpreadsheet = icon(<><path d="M6 2h9l4 4v16H6z"/><path d="M14 2v5h5"/><path d="M9 12h7M9 16h7M12 10v8"/></>);
 export const HelpCircle = icon(<><circle cx="12" cy="12" r="9"/><path d="M9.8 9a2.5 2.5 0 1 1 3.3 2.4c-.8.3-1.1.8-1.1 1.6"/><path d="M12 17h.01"/></>);
 export const LayoutDashboard = icon(<><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/></>);
