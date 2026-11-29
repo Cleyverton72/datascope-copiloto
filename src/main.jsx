@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { parseSalesCsv } from "./csv.js";
 import {
@@ -43,6 +43,8 @@ const queryExamples = [
   "Como está o faturamento?",
   "Compare as categorias",
 ];
+
+const apiUrl = import.meta.env.DEV ? "http://localhost:5000" : "";
 
 function formatMoney(value) {
   return new Intl.NumberFormat("pt-BR", {
@@ -118,7 +120,7 @@ function Logo() {
   );
 }
 
-function Sidebar({ open, onClose }) {
+function Sidebar({ open, onClose, fileName, apiStatus }) {
   const nav = [
     [LayoutDashboard, "Visão geral", true],
     [MessageSquareText, "Perguntar aos dados"],
@@ -151,10 +153,18 @@ function Sidebar({ open, onClose }) {
         <div className="source-card">
           <span className="source-icon"><FileSpreadsheet size={19} /></span>
           <div>
-            <strong>vendas_2026.csv</strong>
+            <strong>{fileName}</strong>
             <small><i /> Atualizado agora</small>
           </div>
           <ChevronDown size={16} />
+        </div>
+        <div className="source-card sql-source">
+          <span className="source-icon sql"><Database size={19} /></span>
+          <div>
+            <strong>SQLite</strong>
+            <small><i className={apiStatus === "online" ? "" : "waiting"} /> {apiStatus === "online" ? "API Python conectada" : "Servidor local disponível"}</small>
+          </div>
+          <span className="sql-badge">SQL</span>
         </div>
       </div>
 
@@ -192,6 +202,7 @@ function App() {
   const [fileName, setFileName] = useState("vendas_2026.csv");
   const [notice, setNotice] = useState("");
   const [noticeType, setNoticeType] = useState("success");
+  const [apiStatus, setApiStatus] = useState("offline");
   const inputRef = useRef(null);
 
   const maxUnits = useMemo(() => Math.max(...products.map((item) => item.units)), [products]);
@@ -206,7 +217,17 @@ function App() {
     };
   }, [products]);
 
-  function submitQuestion(event, example) {
+  useEffect(() => {
+    if (!apiUrl) return;
+    fetch(`${apiUrl}/api/health`)
+      .then((response) => {
+        if (!response.ok) throw new Error("API indisponível");
+        setApiStatus("online");
+      })
+      .catch(() => setApiStatus("offline"));
+  }, []);
+
+  async function submitQuestion(event, example) {
     event?.preventDefault();
     const nextQuestion = example || question.trim();
     if (!nextQuestion) {
@@ -216,11 +237,26 @@ function App() {
 
     setQuestion(nextQuestion);
     setLoading(true);
-    window.setTimeout(() => {
+    try {
+      if (apiStatus === "online") {
+        const response = await fetch(`${apiUrl}/api/ask`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question: nextQuestion }),
+        });
+        if (!response.ok) throw new Error("A consulta SQL falhou.");
+        const result = await response.json();
+        setAnswer(result.answer);
+      } else {
+        await new Promise((resolve) => window.setTimeout(resolve, 650));
+        setAnswer(createAnswer(nextQuestion, products));
+      }
+    } catch {
       setAnswer(createAnswer(nextQuestion, products));
+    } finally {
       setLoading(false);
       setQuestion("");
-    }, 650);
+    }
   }
 
   async function handleFile(event) {
@@ -231,11 +267,17 @@ function App() {
         throw new Error("Nesta versão, escolha um arquivo CSV.");
       }
       const parsedProducts = parseSalesCsv(await file.text());
+      if (apiStatus === "online") {
+        const formData = new FormData();
+        formData.append("file", file);
+        const response = await fetch(`${apiUrl}/api/upload`, { method: "POST", body: formData });
+        if (!response.ok) throw new Error("O Python não conseguiu gravar o CSV no banco SQL.");
+      }
       setProducts(parsedProducts);
       setFileName(file.name);
       setAnswer(createAnswer("produto", parsedProducts));
       setNoticeType("success");
-      setNotice(`${file.name} foi conectado: ${formatNumber(parsedProducts.length)} produtos encontrados.`);
+      setNotice(`${file.name} foi conectado: ${formatNumber(parsedProducts.length)} produtos encontrados${apiStatus === "online" ? " e gravados no SQL" : ""}.`);
     } catch (error) {
       setNoticeType("error");
       setNotice(error.message || "Não consegui ler esse arquivo.");
@@ -246,7 +288,7 @@ function App() {
 
   return (
     <div className="app-shell">
-      <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
+      <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} fileName={fileName} apiStatus={apiStatus} />
       {menuOpen && <button className="backdrop" onClick={() => setMenuOpen(false)} aria-label="Fechar menu" />}
 
       <main className="main-content">

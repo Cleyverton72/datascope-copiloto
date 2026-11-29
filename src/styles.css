@@ -46,10 +46,14 @@ button { cursor: pointer; }
 .source-title { display: flex; justify-content: space-between; margin: 0 10px 10px; color: #7f8aa3; font-size: 12px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
 .source-title button { padding: 0; color: #758199; background: transparent; border: 0; }
 .source-card { display: grid; grid-template-columns: 35px 1fr auto; gap: 10px; align-items: center; padding: 12px 11px; border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.035); border-radius: 12px; }
+.source-card + .source-card { margin-top: 8px; }
 .source-icon { display: grid; place-items: center; width: 35px; height: 35px; color: #61d7a6; background: rgba(31,190,136,.12); border-radius: 9px; }
+.source-icon.sql { color: #9b8cf6; background: rgba(108,92,231,.16); }
 .source-card strong { display: block; max-width: 120px; overflow: hidden; color: #edf1f8; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .source-card small { display: flex; align-items: center; gap: 5px; margin-top: 4px; color: #7f8aa3; font-size: 10px; }
 .source-card small i, .data-footer i { width: 6px; height: 6px; background: #36ca92; border-radius: 50%; box-shadow: 0 0 0 3px rgba(54,202,146,.12); }
+.source-card small i.waiting { background: #f2a93b; box-shadow: 0 0 0 3px rgba(242,169,59,.12); }
+.sql-badge { padding: 4px 6px; color: #bcb2ff; background: rgba(108,92,231,.14); border-radius: 5px; font-size: 10px; font-weight: 800; letter-spacing: .04em; }
 .sidebar-bottom { display: grid; gap: 8px; margin-top: auto; }
 .user-card { display: grid; grid-template-columns: 35px 1fr auto; gap: 10px; align-items: center; padding: 12px 10px 4px; border-top: 1px solid rgba(255,255,255,.08); }
 .avatar { display: grid; place-items: center; width: 35px; height: 35px; color: #fff; background: #6c5ce7; border-radius: 10px; font-size: 12px; font-weight: 800; }
