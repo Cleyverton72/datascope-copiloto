@@ -140,12 +140,12 @@ function Logo() {
   );
 }
 
-function Sidebar({ open, onClose, fileName, apiStatus, salesApiSynced }) {
+function Sidebar({ open, onClose, fileName, apiStatus, salesApiSynced, activeView, onNavigate }) {
   const nav = [
-    [LayoutDashboard, "Visão geral", true],
-    [MessageSquareText, "Perguntar aos dados"],
-    [BarChart3, "Relatórios"],
-    [Database, "Fontes de dados"],
+    [LayoutDashboard, "Visão geral", "overview"],
+    [MessageSquareText, "Perguntar aos dados", "overview"],
+    [BarChart3, "Relatórios", "overview"],
+    [Database, "Fontes de dados", "sources"],
   ];
 
   return (
@@ -157,8 +157,12 @@ function Sidebar({ open, onClose, fileName, apiStatus, salesApiSynced }) {
 
       <nav className="nav-list" aria-label="Navegação principal">
         <p className="nav-label">Workspace</p>
-        {nav.map(([Icon, label, active]) => (
-          <button className={`nav-item ${active ? "active" : ""}`} key={label}>
+        {nav.map(([Icon, label, view]) => (
+          <button
+            className={`nav-item ${activeView === view && (label === "Visão geral" || view === "sources") ? "active" : ""}`}
+            key={label}
+            onClick={() => onNavigate(view)}
+          >
             <Icon size={19} />
             <span>{label}</span>
           </button>
@@ -221,6 +225,94 @@ function MetricCard({ icon: Icon, label, value, change, tone }) {
   );
 }
 
+function SourcesView({ fileName, apiStatus, salesApiSynced, productCount, syncing, onFile, onSync, onBack }) {
+  return (
+    <div className="sources-page">
+      <section className="sources-hero">
+        <div>
+          <span className="eyebrow"><Database size={15} /> Central de conexões</span>
+          <h1>Fontes de dados</h1>
+          <p>Escolha de onde os números chegam. O DataScope organiza tudo para você consultar no painel.</p>
+        </div>
+        <div className="connection-summary">
+          <span><i /> Estrutura preparada</span>
+          <strong>3 fontes disponíveis</strong>
+          <small>CSV, banco SQL e API</small>
+        </div>
+      </section>
+
+      <section className="source-grid" aria-label="Conexões disponíveis">
+        <article className="source-detail">
+          <div className="source-detail-head">
+            <span className="source-detail-icon csv"><FileSpreadsheet size={24} /></span>
+            <span className="status-pill connected"><i /> Conectada</span>
+          </div>
+          <span className="source-type">Arquivo</span>
+          <h2>Planilha CSV</h2>
+          <p>Importe uma planilha com produto, categoria, unidades e receita.</p>
+          <div className="source-data-box">
+            <small>Arquivo atual</small>
+            <strong>{fileName}</strong>
+            <span>{formatNumber(productCount)} produtos no painel</span>
+          </div>
+          <label className="source-action primary">
+            <Upload size={17} /> Trocar arquivo
+            <input type="file" accept=".csv,text/csv" onChange={onFile} />
+          </label>
+        </article>
+
+        <article className="source-detail">
+          <div className="source-detail-head">
+            <span className="source-detail-icon sql"><Database size={24} /></span>
+            <span className={`status-pill ${apiStatus === "online" ? "connected" : "waiting"}`}>
+              <i /> {apiStatus === "online" ? "Conectado" : "Aguardando Python"}
+            </span>
+          </div>
+          <span className="source-type">Banco de dados</span>
+          <h2>SQLite</h2>
+          <p>Guarda as vendas e responde às perguntas usando consultas SQL.</p>
+          <div className="source-data-box">
+            <small>Tabela preparada</small>
+            <strong>vendas</strong>
+            <span>{apiStatus === "online" ? "API Python respondendo" : "Disponível no modo local"}</span>
+          </div>
+          <button className="source-action secondary" onClick={onBack}>
+            <BarChart3 size={17} /> Ver dados no painel
+          </button>
+        </article>
+
+        <article className="source-detail featured">
+          <div className="source-detail-head">
+            <span className="source-detail-icon api"><Plug size={24} /></span>
+            <span className={`status-pill ${salesApiSynced ? "connected" : "ready"}`}>
+              <i /> {salesApiSynced ? "Sincronizada" : "Pronta"}
+            </span>
+          </div>
+          <span className="source-type">Integração</span>
+          <h2>API de vendas</h2>
+          <p>Recebe vendas de outro sistema e atualiza o SQLite e os gráficos.</p>
+          <div className="source-data-box">
+            <small>Conexão atual</small>
+            <strong>{apiStatus === "online" ? "Conector Python" : "Demonstração protegida"}</strong>
+            <span>{salesApiSynced ? "Última sincronização concluída" : "Aguardando sincronização"}</span>
+          </div>
+          <button className="source-action primary" onClick={onSync} disabled={syncing}>
+            <Plug size={17} /> {syncing ? "Sincronizando..." : "Sincronizar agora"}
+          </button>
+        </article>
+      </section>
+
+      <section className="security-note">
+        <span><Check size={18} /></span>
+        <div>
+          <strong>Credenciais protegidas</strong>
+          <p>Senhas e tokens ficam no servidor Python. Eles não aparecem no navegador nem nos gráficos.</p>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function App() {
   const [products, setProducts] = useState(initialProducts);
   const [question, setQuestion] = useState("");
@@ -233,6 +325,7 @@ function App() {
   const [apiStatus, setApiStatus] = useState("offline");
   const [salesApiSynced, setSalesApiSynced] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [activeView, setActiveView] = useState("overview");
   const inputRef = useRef(null);
 
   const maxUnits = useMemo(() => Math.max(...products.map((item) => item.units)), [products]);
@@ -354,15 +447,29 @@ function App() {
     }
   }
 
+  function navigateTo(view) {
+    setActiveView(view);
+    setMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   return (
     <div className="app-shell">
-      <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} fileName={fileName} apiStatus={apiStatus} salesApiSynced={salesApiSynced} />
+      <Sidebar
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        fileName={fileName}
+        apiStatus={apiStatus}
+        salesApiSynced={salesApiSynced}
+        activeView={activeView}
+        onNavigate={navigateTo}
+      />
       {menuOpen && <button className="backdrop" onClick={() => setMenuOpen(false)} aria-label="Fechar menu" />}
 
       <main className="main-content">
         <header className="topbar">
           <button className="icon-button menu-button" onClick={() => setMenuOpen(true)} aria-label="Abrir menu"><Menu size={22} /></button>
-          <div className="breadcrumb"><span>DataScope</span><b>/</b><strong>Visão geral</strong></div>
+          <div className="breadcrumb"><span>DataScope</span><b>/</b><strong>{activeView === "sources" ? "Fontes de dados" : "Visão geral"}</strong></div>
           <div className="top-actions">
             <button className="period-button"><Clock3 size={16} /> Este mês <ChevronDown size={15} /></button>
             <button className="sync-button" onClick={syncSalesApi} disabled={syncing}>
@@ -375,6 +482,20 @@ function App() {
           </div>
         </header>
 
+        {activeView === "sources" ? (
+          <div className="page-wrap sources-wrap">
+            <SourcesView
+              fileName={fileName}
+              apiStatus={apiStatus}
+              salesApiSynced={salesApiSynced}
+              productCount={summary.products}
+              syncing={syncing}
+              onFile={handleFile}
+              onSync={syncSalesApi}
+              onBack={() => navigateTo("overview")}
+            />
+          </div>
+        ) : (
         <div className="page-wrap">
           <section className="hero">
             <div className="hero-copy">
@@ -468,6 +589,7 @@ function App() {
             <span>Fonte ativa: <strong>{fileName}</strong></span>
           </footer>
         </div>
+        )}
 
         {notice && <div className={`toast ${noticeType === "error" ? "error" : ""}`}>
           {noticeType === "error" ? <X size={18} /> : <Check size={18} />}

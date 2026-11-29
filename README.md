@@ -39,3 +39,7 @@ python backend/app.py
 ```
 
 A resposta pode ser uma lista de vendas ou um objeto com a chave `sales`. Cada venda aceita os campos `produto`, `categoria`, `unidades` e `receita`, além dos nomes equivalentes em inglês. O endpoint `POST /api/sources/sales/sync` busca, organiza e grava os produtos no SQLite.
+
+## Tela Fontes de dados
+
+O item **Fontes de dados** do menu abre a central de conexões. Nela, o usuário pode trocar a planilha CSV, conferir o estado do SQLite e sincronizar a API de vendas. Tokens continuam somente no servidor Python.
