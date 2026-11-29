@@ -26,7 +26,7 @@ python -m pip install -r requirements.txt
 python app.py
 ```
 
-A API cria automaticamente `backend/datascope.db` e a tabela `vendas`. No modo local, o React identifica a API e envia as perguntas para consultas SQL. A interface publicada mantém o modo do navegador quando a API Python não estiver ligada.
+A API cria automaticamente `backend/datascope.db` e a tabela `vendas`. Cada registro pode guardar a coluna `data_venda`, usada nos filtros **Este mês**, **Últimos 3 meses** e **Ano atual**. No modo local, o React identifica a API e envia as perguntas para consultas SQL. A interface publicada mantém o modo do navegador quando a API Python não estiver ligada.
 
 ## Conectar uma API de vendas
 
@@ -38,7 +38,7 @@ $env:SALES_API_TOKEN = "seu-token-opcional"
 python backend/app.py
 ```
 
-A resposta pode ser uma lista de vendas ou um objeto com a chave `sales`. Cada venda aceita os campos `produto`, `categoria`, `unidades` e `receita`, além dos nomes equivalentes em inglês. O endpoint `POST /api/sources/sales/sync` busca, organiza e grava os produtos no SQLite.
+A resposta pode ser uma lista de vendas ou um objeto com a chave `sales`. Cada venda aceita os campos `produto`, `categoria`, `unidades`, `receita` e `data`, além dos nomes equivalentes em inglês. O endpoint `POST /api/sources/sales/sync` busca, organiza e grava os produtos no SQLite.
 
 ## Tela Fontes de dados
 

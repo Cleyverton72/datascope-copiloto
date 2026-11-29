@@ -60,7 +60,7 @@ const periodDatasets = {
 const periodOptions = [
   { key: "month", label: "Este mês" },
   { key: "quarter", label: "Últimos 3 meses" },
-  { key: "year", label: "Ano de 2026" },
+  { key: "year", label: `Ano de ${new Date().getFullYear()}` },
 ];
 
 const apiDemoProducts = [
@@ -108,6 +108,30 @@ function mapApiProducts(products) {
     revenue: Number(product.receita),
     color: chartColors[index % chartColors.length],
   }));
+}
+
+function groupDatedProducts(rows, period) {
+  const today = new Date();
+  const starts = {
+    month: new Date(today.getFullYear(), today.getMonth(), 1),
+    quarter: new Date(today.getFullYear(), today.getMonth() - 2, 1),
+    year: new Date(today.getFullYear(), 0, 1),
+  };
+  const start = starts[period];
+  const grouped = new Map();
+
+  rows.forEach((row) => {
+    const saleDate = new Date(`${row.date}T12:00:00`);
+    if (start && (saleDate < start || saleDate > today)) return;
+    const previous = grouped.get(row.name) || { name: row.name, category: row.category, units: 0, revenue: 0 };
+    previous.units += row.units;
+    previous.revenue += row.revenue;
+    grouped.set(row.name, previous);
+  });
+
+  return [...grouped.values()]
+    .sort((a, b) => b.units - a.units)
+    .map((product, index) => ({ ...product, color: chartColors[index % chartColors.length] }));
 }
 
 function createAnswer(question, productData = initialProducts) {
@@ -525,6 +549,7 @@ function App() {
   const [period, setPeriod] = useState("month");
   const [periodMenuOpen, setPeriodMenuOpen] = useState(false);
   const [historyAvailable, setHistoryAvailable] = useState(true);
+  const [localDatedRows, setLocalDatedRows] = useState(null);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState(() => createAnswer("produto", initialProducts));
   const [loading, setLoading] = useState(false);
@@ -573,15 +598,20 @@ function App() {
       .then(async (response) => {
         if (!response.ok) throw new Error("API indisponível");
         setApiStatus("online");
-        const productsResponse = await fetch(`${apiUrl}/api/sql/products`);
+        const productsResponse = await fetch(`${apiUrl}/api/sql/products?period=month`);
         if (!productsResponse.ok) return;
-        const result = await productsResponse.json();
+        let result = await productsResponse.json();
+        if (result.history_available && !result.products.length) {
+          const fallbackResponse = await fetch(`${apiUrl}/api/sql/products?period=all`);
+          if (fallbackResponse.ok) result = await fallbackResponse.json();
+        }
         const currentProducts = mapApiProducts(result.products);
+        if (!currentProducts.length) return;
         setProducts(currentProducts);
         setAnswer(createAnswer("produto", currentProducts));
         setFileName("SQLite — dados atuais");
-        setHistoryAvailable(false);
-        setPeriod("all");
+        setHistoryAvailable(Boolean(result.history_available));
+        setPeriod(result.period || (result.history_available ? "month" : "all"));
       })
       .catch(() => setApiStatus("offline"));
   }, []);
@@ -591,14 +621,14 @@ function App() {
       setPythonReport(null);
       return;
     }
-    fetch(`${apiUrl}/api/reports/summary`)
+    fetch(`${apiUrl}/api/reports/summary?period=${period}`)
       .then((response) => {
         if (!response.ok) throw new Error("Relatório Python indisponível");
         return response.json();
       })
       .then(setPythonReport)
       .catch(() => setPythonReport(null));
-  }, [activeView, apiStatus]);
+  }, [activeView, apiStatus, period]);
 
   async function requestAnswer(nextQuestion) {
     try {
@@ -606,7 +636,7 @@ function App() {
         const response = await fetch(`${apiUrl}/api/ask`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ question: nextQuestion }),
+          body: JSON.stringify({ question: nextQuestion, period }),
         });
         if (!response.ok) throw new Error("A consulta SQL falhou.");
         const result = await response.json();
@@ -653,21 +683,34 @@ function App() {
       if (!file.name.toLowerCase().endsWith(".csv")) {
         throw new Error("Nesta versão, escolha um arquivo CSV.");
       }
-      const parsedProducts = parseSalesCsv(await file.text());
+      const parsedCsv = parseSalesCsv(await file.text());
+      let dashboardProducts = parsedCsv.products;
+      let nextHistoryAvailable = apiStatus === "offline" && parsedCsv.historyAvailable;
+      let nextPeriod = nextHistoryAvailable ? "month" : "all";
+      if (nextHistoryAvailable) {
+        const monthProducts = groupDatedProducts(parsedCsv.datedRows, "month");
+        dashboardProducts = monthProducts.length ? monthProducts : parsedCsv.products;
+        if (!monthProducts.length) nextPeriod = "all";
+      }
       if (apiStatus === "online") {
         const formData = new FormData();
         formData.append("file", file);
         const response = await fetch(`${apiUrl}/api/upload`, { method: "POST", body: formData });
-        if (!response.ok) throw new Error("O Python não conseguiu gravar o CSV no banco SQL.");
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "O Python não conseguiu gravar o CSV no banco SQL.");
+        dashboardProducts = mapApiProducts(result.products);
+        nextHistoryAvailable = Boolean(result.history_available);
+        nextPeriod = result.period || (nextHistoryAvailable ? "month" : "all");
       }
-      setProducts(parsedProducts);
+      setProducts(dashboardProducts);
       setFileName(file.name);
       setSalesApiSynced(false);
-      setHistoryAvailable(false);
-      setPeriod("all");
-      setAnswer(createAnswer("produto", parsedProducts));
+      setHistoryAvailable(nextHistoryAvailable);
+      setPeriod(nextPeriod);
+      setLocalDatedRows(apiStatus === "offline" && parsedCsv.historyAvailable ? parsedCsv.datedRows : null);
+      setAnswer(createAnswer("produto", dashboardProducts));
       setNoticeType("success");
-      setNotice(`${file.name} foi conectado: ${formatNumber(parsedProducts.length)} produtos encontrados${apiStatus === "online" ? " e gravados no SQL" : ""}.`);
+      setNotice(`${file.name} foi conectado: ${formatNumber(dashboardProducts.length)} produtos encontrados${apiStatus === "online" ? " e gravados no SQL" : ""}${nextHistoryAvailable ? " com datas" : ""}.`);
     } catch (error) {
       setNoticeType("error");
       setNotice(error.message || "Não consegui ler esse arquivo.");
@@ -682,6 +725,8 @@ function App() {
     try {
       let syncedProducts;
       let sourceLabel;
+      let nextHistoryAvailable = false;
+      let nextPeriod = "all";
 
       if (apiStatus === "online") {
         const response = await fetch(`${apiUrl}/api/sources/sales/sync`, { method: "POST" });
@@ -689,6 +734,8 @@ function App() {
         if (!response.ok) throw new Error(result.error || "A API de vendas não respondeu.");
         syncedProducts = mapApiProducts(result.products);
         sourceLabel = result.source === "demo" ? "API Vendas — demonstração" : "API Vendas — externa";
+        nextHistoryAvailable = Boolean(result.history_available);
+        nextPeriod = result.period || (nextHistoryAvailable ? "month" : "all");
       } else {
         await new Promise((resolve) => window.setTimeout(resolve, 700));
         syncedProducts = apiDemoProducts;
@@ -698,8 +745,9 @@ function App() {
       setProducts(syncedProducts);
       setFileName(sourceLabel);
       setSalesApiSynced(true);
-      setHistoryAvailable(false);
-      setPeriod("all");
+      setHistoryAvailable(nextHistoryAvailable);
+      setPeriod(nextPeriod);
+      setLocalDatedRows(null);
       setAnswer({
         ...createAnswer("produto", syncedProducts),
         eyebrow: "Sincronização da API concluída",
@@ -722,7 +770,7 @@ function App() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function selectPeriod(nextPeriod) {
+  async function selectPeriod(nextPeriod) {
     setPeriodMenuOpen(false);
     if (!historyAvailable) {
       setNoticeType("error");
@@ -730,14 +778,30 @@ function App() {
       window.setTimeout(() => setNotice(""), 5000);
       return;
     }
-    const nextProducts = periodDatasets[nextPeriod];
-    const nextLabel = periodOptions.find((option) => option.key === nextPeriod)?.label || "Período escolhido";
-    setPeriod(nextPeriod);
-    setProducts(nextProducts);
-    setAnswer(createAnswer("produto", nextProducts));
-    setNoticeType("success");
-    setNotice(`Painel atualizado para: ${nextLabel}.`);
-    window.setTimeout(() => setNotice(""), 3500);
+    try {
+      let nextProducts = periodDatasets[nextPeriod];
+      if (apiStatus === "online") {
+        const response = await fetch(`${apiUrl}/api/sql/products?period=${nextPeriod}`);
+        const result = await response.json();
+        if (!response.ok) throw new Error("O Python não conseguiu consultar esse período.");
+        nextProducts = mapApiProducts(result.products);
+        if (!nextProducts.length) throw new Error("Não existem vendas nesse período.");
+      } else if (localDatedRows) {
+        nextProducts = groupDatedProducts(localDatedRows, nextPeriod);
+        if (!nextProducts.length) throw new Error("Não existem vendas nesse período.");
+      }
+      const nextLabel = periodOptions.find((option) => option.key === nextPeriod)?.label || "Período escolhido";
+      setPeriod(nextPeriod);
+      setProducts(nextProducts);
+      setAnswer(createAnswer("produto", nextProducts));
+      setNoticeType("success");
+      setNotice(`Painel atualizado para: ${nextLabel}.`);
+      window.setTimeout(() => setNotice(""), 3500);
+    } catch (error) {
+      setNoticeType("error");
+      setNotice(error.message || "Não consegui consultar esse período.");
+      window.setTimeout(() => setNotice(""), 5000);
+    }
   }
 
   function downloadReport() {
@@ -799,7 +863,7 @@ function App() {
                       {period === option.key && <Check size={16} />}
                     </button>
                   ))}
-                  <small>{historyAvailable ? "Histórico de demonstração" : "A fonte atual não possui datas"}</small>
+                  <small>{historyAvailable ? (apiStatus === "online" ? "Datas consultadas no SQLite" : "Histórico de demonstração") : "A fonte atual não possui datas"}</small>
                 </div>
               )}
             </div>

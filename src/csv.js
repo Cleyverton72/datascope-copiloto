@@ -46,6 +46,21 @@ function parseNumericValue(value) {
   return Number.isFinite(number) ? number : 0;
 }
 
+function parseDateValue(value) {
+  const text = String(value ?? "").trim();
+  if (!text) return null;
+  const isoMatch = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const brMatch = text.match(/^(\d{2})[/-](\d{2})[/-](\d{4})$/);
+  const normalized = isoMatch
+    ? `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`
+    : brMatch
+      ? `${brMatch[3]}-${brMatch[2]}-${brMatch[1]}`
+      : null;
+  if (!normalized) return null;
+  const date = new Date(`${normalized}T12:00:00`);
+  return Number.isNaN(date.getTime()) ? null : normalized;
+}
+
 export function parseSalesCsv(text) {
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter((line) => line.trim());
   if (lines.length < 2) throw new Error("O arquivo precisa ter cabeçalho e pelo menos uma venda.");
@@ -57,6 +72,7 @@ export function parseSalesCsv(text) {
     category: ["categoria", "category", "grupo"],
     units: ["unidades", "quantidade", "vendas", "units", "qtd"],
     revenue: ["receita", "faturamento", "valor", "revenue", "total"],
+    date: ["data", "date", "data_venda", "sale_date", "dt_venda"],
   };
   const indexes = Object.fromEntries(
     Object.entries(aliases).map(([key, names]) => [key, headers.findIndex((header) => names.includes(header))]),
@@ -67,19 +83,28 @@ export function parseSalesCsv(text) {
   }
 
   const grouped = new Map();
+  const datedRows = [];
+  let validRows = 0;
   lines.slice(1).forEach((line) => {
     const cells = parseCsvLine(line, delimiter);
     const name = cells[indexes.product]?.trim();
     if (!name) return;
+    validRows += 1;
+
+    const category = indexes.category >= 0 ? cells[indexes.category]?.trim() || "Sem categoria" : "Sem categoria";
+    const units = parseNumericValue(cells[indexes.units]);
+    const revenue = indexes.revenue >= 0 ? parseNumericValue(cells[indexes.revenue]) : 0;
+    const date = indexes.date >= 0 ? parseDateValue(cells[indexes.date]) : null;
+    if (date) datedRows.push({ name, category, units, revenue, date });
 
     const previous = grouped.get(name) || {
       name,
-      category: indexes.category >= 0 ? cells[indexes.category]?.trim() || "Sem categoria" : "Sem categoria",
+      category,
       units: 0,
       revenue: 0,
     };
-    previous.units += parseNumericValue(cells[indexes.units]);
-    previous.revenue += indexes.revenue >= 0 ? parseNumericValue(cells[indexes.revenue]) : 0;
+    previous.units += units;
+    previous.revenue += revenue;
     grouped.set(name, previous);
   });
 
@@ -89,5 +114,9 @@ export function parseSalesCsv(text) {
     .map((product, index) => ({ ...product, color: chartColors[index % chartColors.length] }));
 
   if (!parsed.length) throw new Error("Não encontrei vendas válidas nesse arquivo.");
-  return parsed;
+  return {
+    products: parsed,
+    datedRows,
+    historyAvailable: indexes.date >= 0 && datedRows.length === validRows,
+  };
 }

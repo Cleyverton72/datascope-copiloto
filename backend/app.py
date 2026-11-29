@@ -6,6 +6,7 @@ import os
 import sqlite3
 import unicodedata
 import json
+from datetime import date, datetime
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -19,26 +20,83 @@ CORS(app)
 BASE_DIR = Path(__file__).resolve().parent
 DATABASE_PATH = Path(os.environ.get("DATASCOPE_DB", BASE_DIR / "datascope.db"))
 
-PRODUTOS_INICIAIS = [
-    {"produto": "Fone Wave Pro", "categoria": "Áudio", "unidades": 412, "receita": 134960},
-    {"produto": "Smartwatch Pulse", "categoria": "Wearables", "unidades": 356, "receita": 106800},
-    {"produto": "Caixa Sound Mini", "categoria": "Áudio", "unidades": 298, "receita": 74500},
-    {"produto": "Teclado Flow", "categoria": "Acessórios", "unidades": 265, "receita": 68900},
-    {"produto": "Mouse Move", "categoria": "Acessórios", "unidades": 221, "receita": 48620},
+TOTAIS_DEMO = [
+    {"produto": "Fone Wave Pro", "categoria": "Áudio", "mes": (412, 134960), "anterior": (366, 120000), "retrasado": (350, 116080), "ano": (4380, 1436640)},
+    {"produto": "Smartwatch Pulse", "categoria": "Wearables", "mes": (356, 106800), "anterior": (318, 95200), "retrasado": (300, 90200), "ano": (3740, 1122000)},
+    {"produto": "Caixa Sound Mini", "categoria": "Áudio", "mes": (298, 74500), "anterior": (270, 67500), "retrasado": (253, 63250), "ano": (3160, 790000)},
+    {"produto": "Teclado Flow", "categoria": "Acessórios", "mes": (265, 68900), "anterior": (242, 63200), "retrasado": (228, 59000), "ano": (2840, 738400)},
+    {"produto": "Mouse Move", "categoria": "Acessórios", "mes": (221, 48620), "anterior": (201, 44000), "retrasado": (190, 42020), "ano": (2410, 530200)},
 ]
 
 VENDAS_API_DEMO = [
-    {"produto": "Notebook Air 14", "categoria": "Informática", "unidades": 518, "receita": 181300},
-    {"produto": "Monitor View 27", "categoria": "Informática", "unidades": 402, "receita": 128640},
-    {"produto": "Câmera Focus", "categoria": "Imagem", "unidades": 337, "receita": 97730},
-    {"produto": "Hub Connect", "categoria": "Acessórios", "unidades": 291, "receita": 55290},
-    {"produto": "Luminária Beam", "categoria": "Casa", "unidades": 246, "receita": 34440},
+    {"produto": "Notebook Air 14", "categoria": "Informática", "unidades": 518, "receita": 181300, "data": date.today().isoformat()},
+    {"produto": "Monitor View 27", "categoria": "Informática", "unidades": 402, "receita": 128640, "data": date.today().isoformat()},
+    {"produto": "Câmera Focus", "categoria": "Imagem", "unidades": 337, "receita": 97730, "data": date.today().isoformat()},
+    {"produto": "Hub Connect", "categoria": "Acessórios", "unidades": 291, "receita": 55290, "data": date.today().isoformat()},
+    {"produto": "Luminária Beam", "categoria": "Casa", "unidades": 246, "receita": 34440, "data": date.today().isoformat()},
 ]
+
+
+class ConexaoSQLite(sqlite3.Connection):
+    """Fecha o arquivo do banco ao sair de um bloco with."""
+
+    def __exit__(self, tipo_erro, erro, rastreamento):
+        try:
+            return super().__exit__(tipo_erro, erro, rastreamento)
+        finally:
+            self.close()
+
+
+def inicio_mes(meses_atras=0):
+    """Calcula o primeiro dia de um mês anterior ao atual."""
+    hoje = date.today()
+    indice = hoje.year * 12 + hoje.month - 1 - meses_atras
+    return date(indice // 12, indice % 12 + 1, 1)
+
+
+def dividir_total(total, partes):
+    """Divide um total inteiro sem perder unidades no arredondamento."""
+    if partes <= 0:
+        return []
+    base, resto = divmod(int(total), partes)
+    return [base + (1 if indice < resto else 0) for indice in range(partes)]
+
+
+def criar_historico_demo():
+    """Cria registros mensais datados para a demonstração do SQLite."""
+    hoje = date.today()
+    meses_antigos = list(range(1, max(hoje.month - 2, 1)))
+    vendas = []
+    for produto in TOTAIS_DEMO:
+        trimestre_unidades = produto["mes"][0] + produto["anterior"][0] + produto["retrasado"][0]
+        trimestre_receita = produto["mes"][1] + produto["anterior"][1] + produto["retrasado"][1]
+        unidades_antigas = dividir_total(produto["ano"][0] - trimestre_unidades, len(meses_antigos))
+        receitas_antigas = dividir_total(produto["ano"][1] - trimestre_receita, len(meses_antigos))
+
+        for indice, mes in enumerate(meses_antigos):
+            vendas.append({
+                "produto": produto["produto"],
+                "categoria": produto["categoria"],
+                "unidades": unidades_antigas[indice],
+                "receita": receitas_antigas[indice],
+                "data_venda": date(hoje.year, mes, 15).isoformat(),
+            })
+
+        for meses_atras, chave in ((2, "retrasado"), (1, "anterior"), (0, "mes")):
+            data_venda = inicio_mes(meses_atras).replace(day=15).isoformat()
+            vendas.append({
+                "produto": produto["produto"],
+                "categoria": produto["categoria"],
+                "unidades": produto[chave][0],
+                "receita": produto[chave][1],
+                "data_venda": data_venda,
+            })
+    return vendas
 
 
 def conectar():
     """Abre o banco e permite acessar cada coluna pelo nome."""
-    conexao = sqlite3.connect(DATABASE_PATH)
+    conexao = sqlite3.connect(DATABASE_PATH, factory=ConexaoSQLite)
     conexao.row_factory = sqlite3.Row
     return conexao
 
@@ -50,9 +108,15 @@ def salvar_produtos(produtos, conexao=None):
     try:
         banco.execute("DELETE FROM vendas")
         banco.executemany(
-            "INSERT INTO vendas (produto, categoria, unidades, receita) VALUES (?, ?, ?, ?)",
+            "INSERT INTO vendas (produto, categoria, unidades, receita, data_venda) VALUES (?, ?, ?, ?, ?)",
             [
-                (produto["produto"], produto["categoria"], produto["unidades"], produto["receita"])
+                (
+                    produto["produto"],
+                    produto["categoria"],
+                    produto["unidades"],
+                    produto["receita"],
+                    produto.get("data_venda"),
+                )
                 for produto in produtos
             ],
         )
@@ -72,22 +136,73 @@ def preparar_banco():
                 produto TEXT NOT NULL,
                 categoria TEXT NOT NULL,
                 unidades REAL NOT NULL DEFAULT 0,
-                receita REAL NOT NULL DEFAULT 0
+                receita REAL NOT NULL DEFAULT 0,
+                data_venda TEXT
             )
             """
         )
+        colunas = {linha["name"] for linha in conexao.execute("PRAGMA table_info(vendas)").fetchall()}
+        if "data_venda" not in colunas:
+            conexao.execute("ALTER TABLE vendas ADD COLUMN data_venda TEXT")
+        conexao.execute("CREATE INDEX IF NOT EXISTS idx_vendas_data ON vendas(data_venda)")
         quantidade = conexao.execute("SELECT COUNT(*) FROM vendas").fetchone()[0]
         if quantidade == 0:
-            salvar_produtos(PRODUTOS_INICIAIS, conexao)
+            salvar_produtos(criar_historico_demo(), conexao)
+        else:
+            linhas = conexao.execute(
+                "SELECT produto, unidades, receita, data_venda FROM vendas ORDER BY produto"
+            ).fetchall()
+            esperado = sorted(
+                (produto["produto"], produto["mes"][0], produto["mes"][1])
+                for produto in TOTAIS_DEMO
+            )
+            atual = [(linha["produto"], linha["unidades"], linha["receita"]) for linha in linhas]
+            if all(not linha["data_venda"] for linha in linhas) and atual == esperado:
+                salvar_produtos(criar_historico_demo(), conexao)
 
 
-def listar_produtos():
-    """Consulta todos os produtos usando SQL."""
+def historico_disponivel(conexao):
+    """Confirma que todos os registros possuem uma data válida."""
+    resumo = conexao.execute(
+        "SELECT COUNT(*) AS total, COUNT(data_venda) AS datados FROM vendas"
+    ).fetchone()
+    return resumo["total"] > 0 and resumo["total"] == resumo["datados"]
+
+
+def filtro_periodo(conexao, periodo):
+    """Monta o trecho SQL e os valores usados no filtro de datas."""
+    periodo = periodo if periodo in {"month", "quarter", "year", "all"} else "all"
+    possui_historico = historico_disponivel(conexao)
+    if periodo == "all" or not possui_historico:
+        return "", [], "all", possui_historico
+
+    inicios = {
+        "month": inicio_mes(0),
+        "quarter": inicio_mes(2),
+        "year": date(date.today().year, 1, 1),
+    }
+    return (
+        " WHERE date(data_venda) BETWEEN date(?) AND date(?)",
+        [inicios[periodo].isoformat(), date.today().isoformat()],
+        periodo,
+        possui_historico,
+    )
+
+
+def listar_produtos(periodo="all"):
+    """Agrupa produtos no período escolhido usando SQL."""
     with conectar() as conexao:
+        onde, valores, periodo_aplicado, possui_historico = filtro_periodo(conexao, periodo)
         linhas = conexao.execute(
-            "SELECT produto, categoria, unidades, receita FROM vendas ORDER BY unidades DESC"
+            f"""
+            SELECT produto, categoria, SUM(unidades) AS unidades, SUM(receita) AS receita
+            FROM vendas{onde}
+            GROUP BY produto, categoria
+            ORDER BY unidades DESC
+            """,
+            valores,
         ).fetchall()
-    return [dict(linha) for linha in linhas]
+    return [dict(linha) for linha in linhas], possui_historico, periodo_aplicado
 
 
 def normalizar(texto):
@@ -107,6 +222,23 @@ def numero(valor):
         return float(limpo)
     except ValueError:
         return 0
+
+
+def normalizar_data(valor):
+    """Converte datas conhecidas para o formato AAAA-MM-DD."""
+    texto = str(valor or "").strip()
+    if not texto:
+        return None
+    try:
+        return datetime.fromisoformat(texto.replace("Z", "+00:00")).date().isoformat()
+    except ValueError:
+        pass
+    for formato in ("%d/%m/%Y", "%d-%m-%Y"):
+        try:
+            return datetime.strptime(texto, formato).date().isoformat()
+        except ValueError:
+            continue
+    return None
 
 
 def encontrar_coluna(cabecalhos, opcoes):
@@ -132,11 +264,16 @@ def normalizar_vendas_api(conteudo):
         nome = str(venda.get("produto") or venda.get("product") or venda.get("name") or "").strip()
         if not nome:
             continue
-        produto = agrupados.setdefault(nome, {
+        data_venda = normalizar_data(
+            venda.get("data_venda") or venda.get("data") or venda.get("date") or venda.get("sale_date")
+        )
+        chave = (nome, data_venda)
+        produto = agrupados.setdefault(chave, {
             "produto": nome,
             "categoria": str(venda.get("categoria") or venda.get("category") or "Sem categoria").strip(),
             "unidades": 0,
             "receita": 0,
+            "data_venda": data_venda,
         })
         produto["unidades"] += numero(venda.get("unidades", venda.get("units", venda.get("quantity", 0))))
         produto["receita"] += numero(venda.get("receita", venda.get("revenue", venda.get("total", 0))))
@@ -177,38 +314,59 @@ def sql_status():
     """Mostra um resumo do banco conectado."""
     with conectar() as conexao:
         resumo = conexao.execute(
-            "SELECT COUNT(*) AS produtos, SUM(unidades) AS unidades, SUM(receita) AS receita FROM vendas"
+            "SELECT COUNT(DISTINCT produto) AS produtos, SUM(unidades) AS unidades, SUM(receita) AS receita FROM vendas"
         ).fetchone()
-    return jsonify({"database": "SQLite", "table": "vendas", **dict(resumo)})
+        possui_historico = historico_disponivel(conexao)
+    return jsonify({
+        "database": "SQLite",
+        "table": "vendas",
+        "history_available": possui_historico,
+        **dict(resumo),
+    })
 
 
 @app.get("/api/sql/products")
 def sql_products():
     """Devolve os produtos consultados no banco."""
-    return jsonify({"products": listar_produtos()})
+    produtos, possui_historico, periodo = listar_produtos(request.args.get("period", "all"))
+    return jsonify({
+        "products": produtos,
+        "history_available": possui_historico,
+        "period": periodo,
+    })
 
 
 @app.get("/api/reports/summary")
 def report_summary():
     """Prepara os totais do relatório usando consultas SQL."""
     with conectar() as conexao:
+        onde, valores, periodo, possui_historico = filtro_periodo(conexao, request.args.get("period", "all"))
         resumo = conexao.execute(
-            "SELECT COUNT(*) AS produtos, SUM(unidades) AS unidades, SUM(receita) AS receita FROM vendas"
+            f"""
+            SELECT COUNT(DISTINCT produto) AS produtos,
+                   COALESCE(SUM(unidades), 0) AS unidades,
+                   COALESCE(SUM(receita), 0) AS receita
+            FROM vendas{onde}
+            """,
+            valores,
         ).fetchone()
         categorias = conexao.execute(
-            """
+            f"""
             SELECT categoria, SUM(unidades) AS unidades, SUM(receita) AS receita
-            FROM vendas
+            FROM vendas{onde}
             GROUP BY categoria
             ORDER BY receita DESC
-            """
+            """,
+            valores,
         ).fetchall()
         produtos = conexao.execute(
-            """
-            SELECT produto, categoria, unidades, receita
-            FROM vendas
+            f"""
+            SELECT produto, categoria, SUM(unidades) AS unidades, SUM(receita) AS receita
+            FROM vendas{onde}
+            GROUP BY produto, categoria
             ORDER BY receita DESC
-            """
+            """,
+            valores,
         ).fetchall()
 
     return jsonify({
@@ -216,6 +374,8 @@ def report_summary():
         "categories": [dict(categoria) for categoria in categorias],
         "products": [dict(produto) for produto in produtos],
         "generated_by": "Python + SQLite",
+        "history_available": possui_historico,
+        "period": periodo,
     })
 
 
@@ -240,10 +400,13 @@ def sync_sales_api():
     try:
         produtos, origem = buscar_vendas_api()
         salvar_produtos(produtos)
+        produtos_agrupados, possui_historico, periodo = listar_produtos("month")
         return jsonify({
             "message": "API de vendas sincronizada com o SQLite.",
             "source": origem,
-            "products": produtos,
+            "products": produtos_agrupados,
+            "history_available": possui_historico,
+            "period": periodo,
         })
     except (HTTPError, URLError, TimeoutError, json.JSONDecodeError, ValueError) as erro:
         return jsonify({"error": f"Não consegui ler a API de vendas: {erro}"}), 502
@@ -271,6 +434,7 @@ def upload():
     coluna_categoria = encontrar_coluna(cabecalhos, {"categoria", "category", "grupo"})
     coluna_unidades = encontrar_coluna(cabecalhos, {"unidades", "quantidade", "vendas", "units", "qtd"})
     coluna_receita = encontrar_coluna(cabecalhos, {"receita", "faturamento", "valor", "revenue", "total"})
+    coluna_data = encontrar_coluna(cabecalhos, {"data", "date", "data_venda", "sale_date", "dt_venda"})
     if not coluna_produto or not coluna_unidades:
         return jsonify({"error": 'Use as colunas "produto" e "unidades".'}), 400
 
@@ -279,11 +443,16 @@ def upload():
         nome = (linha.get(coluna_produto) or "").strip()
         if not nome:
             continue
-        produto = agrupados.setdefault(nome, {
+        data_venda = normalizar_data(linha.get(coluna_data)) if coluna_data else None
+        if coluna_data and linha.get(coluna_data) and not data_venda:
+            return jsonify({"error": f'A data "{linha.get(coluna_data)}" não foi reconhecida.'}), 400
+        chave = (nome, data_venda)
+        produto = agrupados.setdefault(chave, {
             "produto": nome,
             "categoria": (linha.get(coluna_categoria) or "Sem categoria").strip() if coluna_categoria else "Sem categoria",
             "unidades": 0,
             "receita": 0,
+            "data_venda": data_venda,
         })
         produto["unidades"] += numero(linha.get(coluna_unidades))
         produto["receita"] += numero(linha.get(coluna_receita)) if coluna_receita else 0
@@ -293,7 +462,13 @@ def upload():
         return jsonify({"error": "Não encontrei vendas válidas."}), 400
 
     salvar_produtos(produtos)
-    return jsonify({"message": "Planilha gravada no SQLite.", "products": produtos})
+    produtos_agrupados, possui_historico, periodo = listar_produtos("month")
+    return jsonify({
+        "message": "Planilha gravada no SQLite.",
+        "products": produtos_agrupados,
+        "history_available": possui_historico,
+        "period": periodo,
+    })
 
 
 @app.post("/api/ask")
@@ -303,24 +478,58 @@ def ask():
     text = normalizar(question.get("question", ""))
 
     with conectar() as conexao:
+        onde, valores, periodo, possui_historico = filtro_periodo(conexao, question.get("period", "all"))
         total = conexao.execute(
-            "SELECT COUNT(*) AS produtos, SUM(unidades) AS unidades, SUM(receita) AS receita FROM vendas"
+            f"""
+            SELECT COUNT(DISTINCT produto) AS produtos,
+                   COALESCE(SUM(unidades), 0) AS unidades,
+                   COALESCE(SUM(receita), 0) AS receita
+            FROM vendas{onde}
+            """,
+            valores,
         ).fetchone()
         melhor = conexao.execute(
-            "SELECT produto, categoria, unidades, receita FROM vendas ORDER BY unidades DESC LIMIT 1"
+            f"""
+            SELECT produto, categoria, SUM(unidades) AS unidades, SUM(receita) AS receita
+            FROM vendas{onde}
+            GROUP BY produto, categoria
+            ORDER BY unidades DESC LIMIT 1
+            """,
+            valores,
         ).fetchone()
         menor = conexao.execute(
-            "SELECT produto, categoria, unidades, receita FROM vendas ORDER BY unidades ASC LIMIT 1"
+            f"""
+            SELECT produto, categoria, SUM(unidades) AS unidades, SUM(receita) AS receita
+            FROM vendas{onde}
+            GROUP BY produto, categoria
+            ORDER BY unidades ASC LIMIT 1
+            """,
+            valores,
         ).fetchone()
         categoria = conexao.execute(
-            """
+            f"""
             SELECT categoria, SUM(receita) AS receita
-            FROM vendas
+            FROM vendas{onde}
             GROUP BY categoria
             ORDER BY receita DESC
             LIMIT 1
-            """
+            """,
+            valores,
         ).fetchone()
+
+    if not melhor:
+        return jsonify({
+            "answer": {
+                "eyebrow": "Período sem vendas",
+                "title": "Não encontrei vendas nesse período",
+                "body": "Escolha outro período ou conecte uma fonte com datas diferentes.",
+                "highlight": "0 vendas",
+            },
+            "source": "SQLite",
+            "query_executed": True,
+            "history_available": possui_historico,
+            "period": periodo,
+        })
 
     if "quantos" in text and "produto" in text:
         answer = {
@@ -359,7 +568,13 @@ def ask():
             "highlight": f"{melhor['unidades']:g} unidades",
         }
 
-    return jsonify({"answer": answer, "source": "SQLite", "query_executed": True})
+    return jsonify({
+        "answer": answer,
+        "source": "SQLite",
+        "query_executed": True,
+        "history_available": possui_historico,
+        "period": periodo,
+    })
 
 
 preparar_banco()

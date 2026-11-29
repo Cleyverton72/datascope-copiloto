@@ -1,0 +1,71 @@
+"""Testes do histórico de vendas do DataScope."""
+
+import io
+import os
+import tempfile
+import unittest
+from datetime import date
+from pathlib import Path
+
+
+PASTA_TEMPORARIA = tempfile.TemporaryDirectory()
+os.environ["DATASCOPE_DB"] = str(Path(PASTA_TEMPORARIA.name) / "teste.db")
+
+import app as datascope  # noqa: E402
+
+
+class HistoricoVendasTest(unittest.TestCase):
+    def setUp(self):
+        datascope.salvar_produtos(datascope.criar_historico_demo())
+        self.client = datascope.app.test_client()
+
+    def test_filtra_mes_trimestre_e_ano(self):
+        esperados = {"month": 412, "quarter": 1128, "year": 4380}
+
+        for periodo, unidades in esperados.items():
+            resposta = self.client.get(f"/api/sql/products?period={periodo}")
+            conteudo = resposta.get_json()
+            fone = next(produto for produto in conteudo["products"] if produto["produto"] == "Fone Wave Pro")
+            self.assertEqual(fone["unidades"], unidades)
+            self.assertTrue(conteudo["history_available"])
+            self.assertEqual(conteudo["period"], periodo)
+
+    def test_csv_com_data_libera_filtro(self):
+        hoje = date.today().isoformat()
+        mes_anterior = datascope.inicio_mes(1).replace(day=15).isoformat()
+        csv = (
+            "produto;categoria;unidades;receita;data\n"
+            f"Fone;Áudio;10;1000;{hoje}\n"
+            f"Fone;Áudio;20;2000;{mes_anterior}\n"
+        )
+
+        resposta = self.client.post(
+            "/api/upload",
+            data={"file": (io.BytesIO(csv.encode("utf-8")), "vendas.csv")},
+            content_type="multipart/form-data",
+        )
+        conteudo = resposta.get_json()
+        self.assertEqual(resposta.status_code, 200)
+        self.assertTrue(conteudo["history_available"])
+        self.assertEqual(conteudo["products"][0]["unidades"], 10)
+
+    def test_csv_sem_data_mantem_todos_os_dados(self):
+        csv = "produto;categoria;unidades;receita\nFone;Áudio;10;1000\n"
+        self.client.post(
+            "/api/upload",
+            data={"file": (io.BytesIO(csv.encode("utf-8")), "vendas.csv")},
+            content_type="multipart/form-data",
+        )
+
+        conteudo = self.client.get("/api/sql/products?period=quarter").get_json()
+        self.assertFalse(conteudo["history_available"])
+        self.assertEqual(conteudo["period"], "all")
+        self.assertEqual(conteudo["products"][0]["unidades"], 10)
+
+
+def tearDownModule():
+    PASTA_TEMPORARIA.cleanup()
+
+
+if __name__ == "__main__":
+    unittest.main()
