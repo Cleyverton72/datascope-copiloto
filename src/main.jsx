@@ -55,6 +55,13 @@ const queryExamples = [
   "Compare as categorias",
 ];
 
+const chatSuggestions = [
+  "Qual produto vendeu mais?",
+  "Qual produto vendeu menos?",
+  "Quantos produtos existem?",
+  "Qual categoria lidera a receita?",
+];
+
 const apiUrl = import.meta.env.DEV ? "http://localhost:5000" : "";
 
 function formatMoney(value) {
@@ -82,6 +89,7 @@ function mapApiProducts(products) {
 function createAnswer(question, productData = initialProducts) {
   const normalized = question.toLocaleLowerCase("pt-BR");
   const bestProduct = [...productData].sort((a, b) => b.units - a.units)[0];
+  const worstProduct = [...productData].sort((a, b) => a.units - b.units)[0];
   const totalRevenue = productData.reduce((sum, product) => sum + product.revenue, 0);
   const totalUnits = productData.reduce((sum, product) => sum + product.units, 0);
   const categories = productData.reduce((result, product) => {
@@ -92,6 +100,24 @@ function createAnswer(question, productData = initialProducts) {
     .sort((a, b) => b[1] - a[1])[0] || [];
   const categoryShare = totalRevenue ? Math.round((topCategoryRevenue / totalRevenue) * 100) : 0;
   const productShare = totalRevenue ? Math.round((bestProduct.revenue / totalRevenue) * 100) : 0;
+
+  if (normalized.includes("quantos") && normalized.includes("produto")) {
+    return {
+      eyebrow: "Contagem de produtos",
+      title: `Existem ${formatNumber(productData.length)} produtos nos dados`,
+      body: `O DataScope contou todos os produtos presentes na fonte ativa.`,
+      highlight: `${formatNumber(productData.length)} produtos`,
+    };
+  }
+
+  if (normalized.includes("menos") || normalized.includes("menor")) {
+    return {
+      eyebrow: "Produto com menor volume",
+      title: `${worstProduct.name} teve o menor volume de vendas`,
+      body: `Foram ${formatNumber(worstProduct.units)} unidades vendidas e ${formatMoney(worstProduct.revenue)} em receita.`,
+      highlight: `${formatNumber(worstProduct.units)} unidades`,
+    };
+  }
 
   if (normalized.includes("categoria") || normalized.includes("categorias")) {
     return {
@@ -144,7 +170,7 @@ function Logo() {
 function Sidebar({ open, onClose, fileName, apiStatus, salesApiSynced, activeView, onNavigate }) {
   const nav = [
     [LayoutDashboard, "Visão geral", "overview"],
-    [MessageSquareText, "Perguntar aos dados", "overview"],
+    [MessageSquareText, "Perguntar aos dados", "ask"],
     [BarChart3, "Relatórios", "reports"],
     [Database, "Fontes de dados", "sources"],
   ];
@@ -160,7 +186,7 @@ function Sidebar({ open, onClose, fileName, apiStatus, salesApiSynced, activeVie
         <p className="nav-label">Workspace</p>
         {nav.map(([Icon, label, view]) => (
           <button
-            className={`nav-item ${activeView === view && (label === "Visão geral" || view === "sources" || view === "reports") ? "active" : ""}`}
+            className={`nav-item ${activeView === view && (label === "Visão geral" || view === "ask" || view === "sources" || view === "reports") ? "active" : ""}`}
             key={label}
             onClick={() => onNavigate(view)}
           >
@@ -403,6 +429,73 @@ function ReportsView({ products, summary, fileName, pythonReport, onDownload, on
   );
 }
 
+function AskView({ messages, question, setQuestion, onSubmit, loading, apiStatus, fileName, productCount }) {
+  return (
+    <div className="chat-page">
+      <section className="chat-heading">
+        <div>
+          <span className="eyebrow"><Sparkles size={15} /> Conversa com os dados</span>
+          <h1>Pergunte ao DataScope</h1>
+          <p>Escreva como você falaria com uma pessoa. O copiloto consulta os números e explica o resultado.</p>
+        </div>
+        <span className={`chat-engine ${apiStatus === "online" ? "online" : ""}`}>
+          <i /> {apiStatus === "online" ? "Python + SQLite conectados" : "Análise no navegador"}
+        </span>
+      </section>
+
+      <section className="chat-layout">
+        <article className="chat-card">
+          <div className="chat-card-head">
+            <span className="chat-bot-avatar"><Bot size={21} /></span>
+            <div><strong>Copiloto DataScope</strong><small>Pronto para analisar</small></div>
+          </div>
+
+          <div className="conversation" aria-live="polite">
+            {messages.map((message) => message.role === "user" ? (
+              <div className="message user-message" key={message.id}><p>{message.text}</p><small>Você</small></div>
+            ) : (
+              <div className="message assistant-message" key={message.id}>
+                <span><Sparkles size={16} /></span>
+                <div>
+                  <small>{message.answer.eyebrow}</small>
+                  <strong>{message.answer.title}</strong>
+                  <p>{message.answer.body}</p>
+                  <em>{message.answer.highlight}</em>
+                </div>
+              </div>
+            ))}
+            {loading && (
+              <div className="message assistant-message typing-message">
+                <span><Bot size={16} /></span><div><b /><b /><b /><small>Consultando os dados...</small></div>
+              </div>
+            )}
+          </div>
+
+          <div className="chat-suggestions">
+            <span>Perguntas sugeridas</span>
+            <div>{chatSuggestions.map((suggestion) => <button key={suggestion} onClick={(event) => onSubmit(event, suggestion)}>{suggestion}</button>)}</div>
+          </div>
+
+          <form className="chat-composer" onSubmit={onSubmit}>
+            <MessageSquareText size={20} />
+            <input value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Digite sua pergunta sobre as vendas..." aria-label="Pergunta para o copiloto" />
+            <button type="submit" disabled={loading} aria-label="Enviar pergunta"><Send size={19} /></button>
+          </form>
+        </article>
+
+        <aside className="chat-context">
+          <span className="source-type">Contexto da conversa</span>
+          <h2>Dados usados</h2>
+          <div><FileSpreadsheet size={19} /><span><small>Fonte ativa</small><strong>{fileName}</strong></span></div>
+          <div><Package size={19} /><span><small>Produtos</small><strong>{formatNumber(productCount)} registros</strong></span></div>
+          <div><Database size={19} /><span><small>Mecanismo</small><strong>{apiStatus === "online" ? "Consulta SQL" : "Análise local"}</strong></span></div>
+          <p><Check size={16} /> A resposta usa apenas os dados conectados ao seu painel.</p>
+        </aside>
+      </section>
+    </div>
+  );
+}
+
 function App() {
   const [products, setProducts] = useState(initialProducts);
   const [question, setQuestion] = useState("");
@@ -417,6 +510,18 @@ function App() {
   const [syncing, setSyncing] = useState(false);
   const [activeView, setActiveView] = useState("overview");
   const [pythonReport, setPythonReport] = useState(null);
+  const [chatQuestion, setChatQuestion] = useState("");
+  const [chatLoading, setChatLoading] = useState(false);
+  const [messages, setMessages] = useState([{
+    id: 1,
+    role: "assistant",
+    answer: {
+      eyebrow: "Boas-vindas",
+      title: "Olá! O que você quer descobrir?",
+      body: "Posso comparar produtos, somar a receita e encontrar destaques nas vendas.",
+      highlight: "Dados prontos para consulta",
+    },
+  }]);
   const inputRef = useRef(null);
 
   const maxUnits = useMemo(() => Math.max(...products.map((item) => item.units)), [products]);
@@ -434,9 +539,16 @@ function App() {
   useEffect(() => {
     if (!apiUrl) return;
     fetch(`${apiUrl}/api/health`)
-      .then((response) => {
+      .then(async (response) => {
         if (!response.ok) throw new Error("API indisponível");
         setApiStatus("online");
+        const productsResponse = await fetch(`${apiUrl}/api/sql/products`);
+        if (!productsResponse.ok) return;
+        const result = await productsResponse.json();
+        const currentProducts = mapApiProducts(result.products);
+        setProducts(currentProducts);
+        setAnswer(createAnswer("produto", currentProducts));
+        setFileName("SQLite — dados atuais");
       })
       .catch(() => setApiStatus("offline"));
   }, []);
@@ -455,16 +567,7 @@ function App() {
       .catch(() => setPythonReport(null));
   }, [activeView, apiStatus]);
 
-  async function submitQuestion(event, example) {
-    event?.preventDefault();
-    const nextQuestion = example || question.trim();
-    if (!nextQuestion) {
-      inputRef.current?.focus();
-      return;
-    }
-
-    setQuestion(nextQuestion);
-    setLoading(true);
+  async function requestAnswer(nextQuestion) {
     try {
       if (apiStatus === "online") {
         const response = await fetch(`${apiUrl}/api/ask`, {
@@ -474,17 +577,40 @@ function App() {
         });
         if (!response.ok) throw new Error("A consulta SQL falhou.");
         const result = await response.json();
-        setAnswer(result.answer);
-      } else {
-        await new Promise((resolve) => window.setTimeout(resolve, 650));
-        setAnswer(createAnswer(nextQuestion, products));
+        return result.answer;
       }
+      await new Promise((resolve) => window.setTimeout(resolve, 650));
+      return createAnswer(nextQuestion, products);
     } catch {
-      setAnswer(createAnswer(nextQuestion, products));
-    } finally {
-      setLoading(false);
-      setQuestion("");
+      return createAnswer(nextQuestion, products);
     }
+  }
+
+  async function submitQuestion(event, example) {
+    event?.preventDefault();
+    const nextQuestion = example || question.trim();
+    if (!nextQuestion) {
+      inputRef.current?.focus();
+      return;
+    }
+    setQuestion(nextQuestion);
+    setLoading(true);
+    setAnswer(await requestAnswer(nextQuestion));
+    setLoading(false);
+    setQuestion("");
+  }
+
+  async function submitChatQuestion(event, suggestion) {
+    event?.preventDefault();
+    const nextQuestion = suggestion || chatQuestion.trim();
+    if (!nextQuestion || chatLoading) return;
+    const questionMessage = { id: Date.now(), role: "user", text: nextQuestion };
+    setMessages((current) => [...current, questionMessage]);
+    setChatQuestion("");
+    setChatLoading(true);
+    const nextAnswer = await requestAnswer(nextQuestion);
+    setMessages((current) => [...current, { id: Date.now() + 1, role: "assistant", answer: nextAnswer }]);
+    setChatLoading(false);
   }
 
   async function handleFile(event) {
@@ -591,7 +717,7 @@ function App() {
       <main className="main-content">
         <header className="topbar">
           <button className="icon-button menu-button" onClick={() => setMenuOpen(true)} aria-label="Abrir menu"><Menu size={22} /></button>
-          <div className="breadcrumb"><span>DataScope</span><b>/</b><strong>{activeView === "sources" ? "Fontes de dados" : activeView === "reports" ? "Relatórios" : "Visão geral"}</strong></div>
+          <div className="breadcrumb"><span>DataScope</span><b>/</b><strong>{activeView === "sources" ? "Fontes de dados" : activeView === "reports" ? "Relatórios" : activeView === "ask" ? "Perguntar aos dados" : "Visão geral"}</strong></div>
           <div className="top-actions">
             <button className="period-button"><Clock3 size={16} /> Este mês <ChevronDown size={15} /></button>
             <button className="sync-button" onClick={syncSalesApi} disabled={syncing}>
@@ -626,6 +752,19 @@ function App() {
               pythonReport={pythonReport}
               onDownload={downloadReport}
               onBack={() => navigateTo("overview")}
+            />
+          </div>
+        ) : activeView === "ask" ? (
+          <div className="page-wrap chat-wrap">
+            <AskView
+              messages={messages}
+              question={chatQuestion}
+              setQuestion={setChatQuestion}
+              onSubmit={submitChatQuestion}
+              loading={chatLoading}
+              apiStatus={apiStatus}
+              fileName={fileName}
+              productCount={summary.products}
             />
           </div>
         ) : (

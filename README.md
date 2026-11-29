@@ -47,3 +47,7 @@ O item **Fontes de dados** do menu abre a central de conexões. Nela, o usuário
 ## Relatórios
 
 O item **Relatórios** abre o resumo de receita, unidades, categorias e produtos. Quando a API Python está ligada, `GET /api/reports/summary` prepara os totais com SQL. O relatório também pode ser baixado em CSV pelo navegador.
+
+## Perguntar aos dados
+
+O item **Perguntar aos dados** abre uma conversa com histórico de mensagens. O React guarda a conversa e mostra cada resposta. O Python recebe a pergunta em `POST /api/ask`, escolhe a consulta com `if/elif/else` e busca os números no SQLite.

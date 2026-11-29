@@ -304,10 +304,13 @@ def ask():
 
     with conectar() as conexao:
         total = conexao.execute(
-            "SELECT SUM(unidades) AS unidades, SUM(receita) AS receita FROM vendas"
+            "SELECT COUNT(*) AS produtos, SUM(unidades) AS unidades, SUM(receita) AS receita FROM vendas"
         ).fetchone()
         melhor = conexao.execute(
             "SELECT produto, categoria, unidades, receita FROM vendas ORDER BY unidades DESC LIMIT 1"
+        ).fetchone()
+        menor = conexao.execute(
+            "SELECT produto, categoria, unidades, receita FROM vendas ORDER BY unidades ASC LIMIT 1"
         ).fetchone()
         categoria = conexao.execute(
             """
@@ -319,13 +322,19 @@ def ask():
             """
         ).fetchone()
 
-    if "fatur" in text or "receita" in text:
-        participacao = round((categoria["receita"] / total["receita"]) * 100) if total["receita"] else 0
+    if "quantos" in text and "produto" in text:
         answer = {
-            "eyebrow": "Consulta SQL de receita",
-            "title": f"A receita total foi de {moeda(total['receita'])}",
-            "body": f"{categoria['categoria']} liderou a receita e representou {participacao}% do total consultado no banco.",
-            "highlight": moeda(total["receita"]),
+            "eyebrow": "Contagem SQL de produtos",
+            "title": f"O banco possui {total['produtos']} produtos",
+            "body": "A contagem foi feita diretamente na tabela vendas do SQLite.",
+            "highlight": f"{total['produtos']} produtos",
+        }
+    elif "menos" in text or "menor" in text:
+        answer = {
+            "eyebrow": "Consulta SQL de menor volume",
+            "title": f"{menor['produto']} teve o menor volume",
+            "body": f"O banco encontrou {menor['unidades']:g} unidades e {moeda(menor['receita'])} em receita para esse produto.",
+            "highlight": f"{menor['unidades']:g} unidades",
         }
     elif "categoria" in text:
         answer = {
@@ -333,6 +342,14 @@ def ask():
             "title": f"{categoria['categoria']} lidera a receita",
             "body": f"Essa categoria gerou {moeda(categoria['receita'])} nos dados salvos na tabela vendas.",
             "highlight": moeda(categoria["receita"]),
+        }
+    elif "fatur" in text or "receita" in text:
+        participacao = round((categoria["receita"] / total["receita"]) * 100) if total["receita"] else 0
+        answer = {
+            "eyebrow": "Consulta SQL de receita",
+            "title": f"A receita total foi de {moeda(total['receita'])}",
+            "body": f"{categoria['categoria']} liderou a receita e representou {participacao}% do total consultado no banco.",
+            "highlight": moeda(total["receita"]),
         }
     else:
         answer = {
