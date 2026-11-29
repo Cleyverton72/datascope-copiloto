@@ -39,6 +39,30 @@ const initialProducts = [
   { name: "Mouse Move", category: "Acessórios", units: 221, revenue: 48620, color: "#e96d8c" },
 ];
 
+const periodDatasets = {
+  month: initialProducts,
+  quarter: [
+    { name: "Fone Wave Pro", category: "Áudio", units: 1128, revenue: 371040, color: "#6c5ce7" },
+    { name: "Smartwatch Pulse", category: "Wearables", units: 974, revenue: 292200, color: "#2f80ed" },
+    { name: "Caixa Sound Mini", category: "Áudio", units: 821, revenue: 205250, color: "#1dbb8a" },
+    { name: "Teclado Flow", category: "Acessórios", units: 735, revenue: 191100, color: "#f2a93b" },
+    { name: "Mouse Move", category: "Acessórios", units: 612, revenue: 134640, color: "#e96d8c" },
+  ],
+  year: [
+    { name: "Fone Wave Pro", category: "Áudio", units: 4380, revenue: 1436640, color: "#6c5ce7" },
+    { name: "Smartwatch Pulse", category: "Wearables", units: 3740, revenue: 1122000, color: "#2f80ed" },
+    { name: "Caixa Sound Mini", category: "Áudio", units: 3160, revenue: 790000, color: "#1dbb8a" },
+    { name: "Teclado Flow", category: "Acessórios", units: 2840, revenue: 738400, color: "#f2a93b" },
+    { name: "Mouse Move", category: "Acessórios", units: 2410, revenue: 530200, color: "#e96d8c" },
+  ],
+};
+
+const periodOptions = [
+  { key: "month", label: "Este mês" },
+  { key: "quarter", label: "Últimos 3 meses" },
+  { key: "year", label: "Ano de 2026" },
+];
+
 const apiDemoProducts = [
   { name: "Notebook Air 14", category: "Informática", units: 518, revenue: 181300, color: "#6c5ce7" },
   { name: "Monitor View 27", category: "Informática", units: 402, revenue: 128640, color: "#2f80ed" },
@@ -340,7 +364,7 @@ function SourcesView({ fileName, apiStatus, salesApiSynced, productCount, syncin
   );
 }
 
-function ReportsView({ products, summary, fileName, pythonReport, onDownload, onBack }) {
+function ReportsView({ products, summary, fileName, periodLabel, pythonReport, onDownload, onBack }) {
   const categories = useMemo(() => {
     const grouped = products.reduce((result, product) => {
       const current = result[product.category] || { name: product.category, units: 0, revenue: 0 };
@@ -359,7 +383,7 @@ function ReportsView({ products, summary, fileName, pythonReport, onDownload, on
     <div className="reports-page">
       <section className="report-heading">
         <div>
-          <span className="eyebrow"><BarChart3 size={15} /> Análise do período</span>
+          <span className="eyebrow"><BarChart3 size={15} /> {periodLabel}</span>
           <h1>Relatório de vendas</h1>
           <p>Veja os resultados organizados e baixe uma cópia para usar fora do DataScope.</p>
         </div>
@@ -373,7 +397,7 @@ function ReportsView({ products, summary, fileName, pythonReport, onDownload, on
 
       <section className="report-kpis" aria-label="Resumo do relatório">
         <div><span>Receita analisada</span><strong>{formatMoney(summary.revenue)}</strong><small>Fonte: {fileName}</small></div>
-        <div><span>Unidades vendidas</span><strong>{formatNumber(summary.units)}</strong><small>Somadas no período</small></div>
+        <div><span>Unidades vendidas</span><strong>{formatNumber(summary.units)}</strong><small>{periodLabel}</small></div>
         <div><span>Produto líder</span><strong>{bestProduct.name}</strong><small>{formatMoney(bestProduct.revenue)} em receita</small></div>
       </section>
 
@@ -498,6 +522,9 @@ function AskView({ messages, question, setQuestion, onSubmit, loading, apiStatus
 
 function App() {
   const [products, setProducts] = useState(initialProducts);
+  const [period, setPeriod] = useState("month");
+  const [periodMenuOpen, setPeriodMenuOpen] = useState(false);
+  const [historyAvailable, setHistoryAvailable] = useState(true);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState(() => createAnswer("produto", initialProducts));
   const [loading, setLoading] = useState(false);
@@ -524,6 +551,10 @@ function App() {
   }]);
   const inputRef = useRef(null);
 
+  const periodLabel = period === "all"
+    ? "Todos os dados"
+    : periodOptions.find((option) => option.key === period)?.label || "Este mês";
+
   const maxUnits = useMemo(() => Math.max(...products.map((item) => item.units)), [products]);
   const summary = useMemo(() => {
     const revenue = products.reduce((sum, product) => sum + product.revenue, 0);
@@ -549,6 +580,8 @@ function App() {
         setProducts(currentProducts);
         setAnswer(createAnswer("produto", currentProducts));
         setFileName("SQLite — dados atuais");
+        setHistoryAvailable(false);
+        setPeriod("all");
       })
       .catch(() => setApiStatus("offline"));
   }, []);
@@ -630,6 +663,8 @@ function App() {
       setProducts(parsedProducts);
       setFileName(file.name);
       setSalesApiSynced(false);
+      setHistoryAvailable(false);
+      setPeriod("all");
       setAnswer(createAnswer("produto", parsedProducts));
       setNoticeType("success");
       setNotice(`${file.name} foi conectado: ${formatNumber(parsedProducts.length)} produtos encontrados${apiStatus === "online" ? " e gravados no SQL" : ""}.`);
@@ -663,6 +698,8 @@ function App() {
       setProducts(syncedProducts);
       setFileName(sourceLabel);
       setSalesApiSynced(true);
+      setHistoryAvailable(false);
+      setPeriod("all");
       setAnswer({
         ...createAnswer("produto", syncedProducts),
         eyebrow: "Sincronização da API concluída",
@@ -681,7 +718,26 @@ function App() {
   function navigateTo(view) {
     setActiveView(view);
     setMenuOpen(false);
+    setPeriodMenuOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function selectPeriod(nextPeriod) {
+    setPeriodMenuOpen(false);
+    if (!historyAvailable) {
+      setNoticeType("error");
+      setNotice("A fonte atual não possui uma coluna de data. Por isso, não consigo separar os meses.");
+      window.setTimeout(() => setNotice(""), 5000);
+      return;
+    }
+    const nextProducts = periodDatasets[nextPeriod];
+    const nextLabel = periodOptions.find((option) => option.key === nextPeriod)?.label || "Período escolhido";
+    setPeriod(nextPeriod);
+    setProducts(nextProducts);
+    setAnswer(createAnswer("produto", nextProducts));
+    setNoticeType("success");
+    setNotice(`Painel atualizado para: ${nextLabel}.`);
+    window.setTimeout(() => setNotice(""), 3500);
   }
 
   function downloadReport() {
@@ -693,7 +749,7 @@ function App() {
     const url = URL.createObjectURL(new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = "relatorio-datascope.csv";
+    link.download = `relatorio-datascope-${period}.csv`;
     link.click();
     URL.revokeObjectURL(url);
     setNoticeType("success");
@@ -719,7 +775,34 @@ function App() {
           <button className="icon-button menu-button" onClick={() => setMenuOpen(true)} aria-label="Abrir menu"><Menu size={22} /></button>
           <div className="breadcrumb"><span>DataScope</span><b>/</b><strong>{activeView === "sources" ? "Fontes de dados" : activeView === "reports" ? "Relatórios" : activeView === "ask" ? "Perguntar aos dados" : "Visão geral"}</strong></div>
           <div className="top-actions">
-            <button className="period-button"><Clock3 size={16} /> Este mês <ChevronDown size={15} /></button>
+            <div className="period-control">
+              <button
+                className="period-button"
+                onClick={() => setPeriodMenuOpen((open) => !open)}
+                aria-expanded={periodMenuOpen}
+                aria-haspopup="menu"
+              >
+                <Clock3 size={16} /> <span>{periodLabel}</span> <ChevronDown className="period-chevron" size={15} />
+              </button>
+              {periodMenuOpen && (
+                <div className="period-menu" role="menu" aria-label="Escolher período">
+                  <strong>Período dos dados</strong>
+                  {periodOptions.map((option) => (
+                    <button
+                      key={option.key}
+                      className={period === option.key ? "active" : ""}
+                      onClick={() => selectPeriod(option.key)}
+                      role="menuitem"
+                      aria-disabled={!historyAvailable}
+                    >
+                      <span>{option.label}</span>
+                      {period === option.key && <Check size={16} />}
+                    </button>
+                  ))}
+                  <small>{historyAvailable ? "Histórico de demonstração" : "A fonte atual não possui datas"}</small>
+                </div>
+              )}
+            </div>
             <button className="sync-button" onClick={syncSalesApi} disabled={syncing}>
               <Plug size={17} /> {syncing ? "Sincronizando..." : "Sincronizar API"}
             </button>
@@ -749,6 +832,7 @@ function App() {
               products={products}
               summary={summary}
               fileName={fileName}
+              periodLabel={periodLabel}
               pythonReport={pythonReport}
               onDownload={downloadReport}
               onBack={() => navigateTo("overview")}
@@ -806,9 +890,9 @@ function App() {
             </div>
           </section>
 
-          <section className="metrics-grid" aria-label="Indicadores do mês">
-            <MetricCard icon={CircleDollarSign} label="Receita total" value={formatMoney(summary.revenue)} change="dados atuais" tone="violet" />
-            <MetricCard icon={ShoppingBag} label="Unidades vendidas" value={formatNumber(summary.units)} change="dados atuais" tone="blue" />
+          <section className="metrics-grid" aria-label={`Indicadores: ${periodLabel}`}>
+            <MetricCard icon={CircleDollarSign} label="Receita total" value={formatMoney(summary.revenue)} change={periodLabel.toLocaleLowerCase("pt-BR")} tone="violet" />
+            <MetricCard icon={ShoppingBag} label="Unidades vendidas" value={formatNumber(summary.units)} change={periodLabel.toLocaleLowerCase("pt-BR")} tone="blue" />
             <MetricCard icon={Users} label="Produtos" value={formatNumber(summary.products)} change="no arquivo" tone="green" />
             <MetricCard icon={Package} label="Receita por unidade" value={formatMoney(summary.average)} change="média" tone="orange" />
           </section>

@@ -69,7 +69,16 @@ button { cursor: pointer; }
 .breadcrumb b { color: #d7dae2; }
 .breadcrumb strong { color: #343c4e; }
 .top-actions { display: flex; gap: 10px; }
+.period-control { position: relative; }
 .period-button, .sync-button, .upload-button { display: flex; align-items: center; gap: 8px; min-height: 39px; padding: 0 13px; color: #424b5e; background: #fff; border: 1px solid #dde1e9; border-radius: 9px; font-size: 13px; font-weight: 650; }
+.period-button:hover, .period-button[aria-expanded="true"] { color: #5848d2; border-color: #cfc8ff; background: #f8f7ff; }
+.period-menu { position: absolute; top: calc(100% + 9px); right: 0; z-index: 45; width: 218px; padding: 9px; background: #fff; border: 1px solid #e2e5ec; border-radius: 12px; box-shadow: 0 16px 38px rgba(23,32,51,.16); }
+.period-menu > strong { display: block; padding: 7px 9px 8px; color: #8991a3; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.period-menu button { width: 100%; display: flex; align-items: center; justify-content: space-between; min-height: 38px; padding: 0 9px; color: #495267; background: transparent; border: 0; border-radius: 8px; font-size: 13px; text-align: left; }
+.period-menu button:hover { color: #5848d2; background: #f4f2ff; }
+.period-menu button.active { color: #5848d2; background: #f0eeff; font-weight: 750; }
+.period-menu button[aria-disabled="true"] { color: #a0a7b5; }
+.period-menu > small { display: block; margin: 6px 4px 2px; padding: 8px 5px 2px; color: #8e96a7; border-top: 1px solid #eceef3; font-size: 11px; line-height: 1.4; }
 .sync-button { color: #5848d2; background: #f5f3ff; border-color: #ded9ff; }
 .sync-button:hover { color: #fff; background: #6554df; border-color: #6554df; }
 .sync-button:disabled { cursor: wait; opacity: .68; }
@@ -364,7 +373,9 @@ button { cursor: pointer; }
 }
 
 @media (max-width: 600px) {
-  .period-button { display: none; }
+  .period-button { width: 39px; padding: 0; justify-content: center; }
+  .period-button span, .period-chevron { display: none; }
+  .period-menu { position: fixed; top: 64px; right: 12px; }
   .upload-button { padding: 0 11px; font-size: 0; }
   .upload-button svg { width: 19px; height: 19px; }
   .hero { min-height: 265px; padding: 31px 25px 44px; }
