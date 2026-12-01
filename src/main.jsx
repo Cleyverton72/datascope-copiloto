@@ -63,6 +63,20 @@ const periodOptions = [
   { key: "year", label: `Ano de ${new Date().getFullYear()}` },
 ];
 
+const monthlyDemo = [
+  { month: "2026-01", units: 1535, revenue: 427877 },
+  { month: "2026-02", units: 1534, revenue: 427877 },
+  { month: "2026-03", units: 1534, revenue: 427876 },
+  { month: "2026-04", units: 1533, revenue: 427876 },
+  { month: "2026-05", units: 1532, revenue: 427876 },
+  { month: "2026-06", units: 1531, revenue: 427876 },
+  { month: "2026-07", units: 1530, revenue: 427876 },
+  { month: "2026-08", units: 1531, revenue: 427876 },
+  { month: "2026-09", units: 1321, revenue: 370550 },
+  { month: "2026-10", units: 1397, revenue: 389900 },
+  { month: "2026-11", units: 1552, revenue: 433780 },
+];
+
 const apiDemoProducts = [
   { name: "Notebook Air 14", category: "Informática", units: 518, revenue: 181300, color: "#6c5ce7" },
   { name: "Monitor View 27", category: "Informática", units: 402, revenue: 128640, color: "#2f80ed" },
@@ -100,6 +114,15 @@ function formatNumber(value) {
   return new Intl.NumberFormat("pt-BR").format(value);
 }
 
+function formatCompactMoney(value) {
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    notation: "compact",
+    maximumFractionDigits: 0,
+  }).format(value);
+}
+
 function mapApiProducts(products) {
   return products.map((product, index) => ({
     name: product.produto,
@@ -132,6 +155,22 @@ function groupDatedProducts(rows, period) {
   return [...grouped.values()]
     .sort((a, b) => b.units - a.units)
     .map((product, index) => ({ ...product, color: chartColors[index % chartColors.length] }));
+}
+
+function groupMonthlyRows(rows) {
+  const currentYear = String(new Date().getFullYear());
+  const grouped = new Map();
+
+  rows.forEach((row) => {
+    const month = row.date.slice(0, 7);
+    if (!month.startsWith(currentYear)) return;
+    const previous = grouped.get(month) || { month, units: 0, revenue: 0 };
+    previous.units += row.units;
+    previous.revenue += row.revenue;
+    grouped.set(month, previous);
+  });
+
+  return [...grouped.values()].sort((a, b) => a.month.localeCompare(b.month));
 }
 
 function createAnswer(question, productData = initialProducts) {
@@ -388,7 +427,62 @@ function SourcesView({ fileName, apiStatus, salesApiSynced, productCount, syncin
   );
 }
 
-function ReportsView({ products, summary, fileName, periodLabel, pythonReport, onDownload, onBack }) {
+function MonthlyTrend({ data }) {
+  if (!data.length) {
+    return (
+      <section className="report-panel monthly-panel monthly-empty">
+        <BarChart3 size={24} />
+        <div><strong>Histórico mensal indisponível</strong><span>Conecte um CSV com a coluna de data para comparar os meses.</span></div>
+      </section>
+    );
+  }
+
+  const maxRevenue = Math.max(...data.map((month) => month.revenue), 1);
+  const bestMonth = [...data].sort((a, b) => b.revenue - a.revenue)[0];
+  const currentMonth = data.at(-1);
+  const previousMonth = data.at(-2);
+  const change = previousMonth?.revenue
+    ? Math.round(((currentMonth.revenue - previousMonth.revenue) / previousMonth.revenue) * 100)
+    : 0;
+  const monthName = (month) => new Date(`${month}-02T12:00:00`)
+    .toLocaleDateString("pt-BR", { month: "short" })
+    .replace(".", "");
+
+  return (
+    <section className="report-panel monthly-panel">
+      <div className="report-panel-head monthly-head">
+        <div><span>Evolução</span><h2>Receita mês a mês</h2></div>
+        <div className="monthly-summary">
+          <small>Melhor mês</small>
+          <strong>{monthName(bestMonth.month)} · {formatMoney(bestMonth.revenue)}</strong>
+          <em className={change < 0 ? "negative" : ""}>{change >= 0 ? "+" : ""}{change}% no último mês</em>
+        </div>
+      </div>
+      <div className="monthly-scroll">
+        <div
+          className="monthly-chart"
+          role="img"
+          aria-label="Gráfico da receita mensal"
+          style={{ gridTemplateColumns: `repeat(${data.length}, minmax(48px, 1fr))` }}
+        >
+          {data.map((month) => (
+            <div className="month-column" key={month.month} title={`${monthName(month.month)}: ${formatMoney(month.revenue)} e ${formatNumber(month.units)} unidades`}>
+              <span className="month-value">{formatCompactMoney(month.revenue)}</span>
+              <div className="month-track"><i style={{ height: `${Math.max((month.revenue / maxRevenue) * 100, 4)}%` }} /></div>
+              <strong>{monthName(month.month)}</strong>
+            </div>
+          ))}
+        </div>
+      </div>
+      <footer className="monthly-footer">
+        <span><i /> Receita mensal</span>
+        <small>{formatNumber(data.reduce((total, month) => total + month.units, 0))} unidades no ano</small>
+      </footer>
+    </section>
+  );
+}
+
+function ReportsView({ products, summary, monthlyData, fileName, periodLabel, pythonReport, onDownload, onBack }) {
   const categories = useMemo(() => {
     const grouped = products.reduce((result, product) => {
       const current = result[product.category] || { name: product.category, units: 0, revenue: 0 };
@@ -424,6 +518,8 @@ function ReportsView({ products, summary, fileName, periodLabel, pythonReport, o
         <div><span>Unidades vendidas</span><strong>{formatNumber(summary.units)}</strong><small>{periodLabel}</small></div>
         <div><span>Produto líder</span><strong>{bestProduct.name}</strong><small>{formatMoney(bestProduct.revenue)} em receita</small></div>
       </section>
+
+      <MonthlyTrend data={monthlyData} />
 
       <section className="report-layout">
         <article className="report-panel category-report">
@@ -550,6 +646,7 @@ function App() {
   const [periodMenuOpen, setPeriodMenuOpen] = useState(false);
   const [historyAvailable, setHistoryAvailable] = useState(true);
   const [localDatedRows, setLocalDatedRows] = useState(null);
+  const [monthlyData, setMonthlyData] = useState(monthlyDemo);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState(() => createAnswer("produto", initialProducts));
   const [loading, setLoading] = useState(false);
@@ -630,6 +727,17 @@ function App() {
       .catch(() => setPythonReport(null));
   }, [activeView, apiStatus, period]);
 
+  useEffect(() => {
+    if (apiStatus !== "online") return;
+    fetch(`${apiUrl}/api/reports/monthly`)
+      .then((response) => {
+        if (!response.ok) throw new Error("Histórico mensal indisponível");
+        return response.json();
+      })
+      .then((result) => setMonthlyData(result.months || []))
+      .catch(() => setMonthlyData([]));
+  }, [apiStatus, fileName]);
+
   async function requestAnswer(nextQuestion) {
     try {
       if (apiStatus === "online") {
@@ -708,6 +816,9 @@ function App() {
       setHistoryAvailable(nextHistoryAvailable);
       setPeriod(nextPeriod);
       setLocalDatedRows(apiStatus === "offline" && parsedCsv.historyAvailable ? parsedCsv.datedRows : null);
+      if (apiStatus === "offline") {
+        setMonthlyData(parsedCsv.historyAvailable ? groupMonthlyRows(parsedCsv.datedRows) : []);
+      }
       setAnswer(createAnswer("produto", dashboardProducts));
       setNoticeType("success");
       setNotice(`${file.name} foi conectado: ${formatNumber(dashboardProducts.length)} produtos encontrados${apiStatus === "online" ? " e gravados no SQL" : ""}${nextHistoryAvailable ? " com datas" : ""}.`);
@@ -748,6 +859,7 @@ function App() {
       setHistoryAvailable(nextHistoryAvailable);
       setPeriod(nextPeriod);
       setLocalDatedRows(null);
+      if (apiStatus === "offline") setMonthlyData([]);
       setAnswer({
         ...createAnswer("produto", syncedProducts),
         eyebrow: "Sincronização da API concluída",
@@ -895,6 +1007,7 @@ function App() {
             <ReportsView
               products={products}
               summary={summary}
+              monthlyData={monthlyData}
               fileName={fileName}
               periodLabel={periodLabel}
               pythonReport={pythonReport}

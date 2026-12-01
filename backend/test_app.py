@@ -49,6 +49,14 @@ class HistoricoVendasTest(unittest.TestCase):
         self.assertTrue(conteudo["history_available"])
         self.assertEqual(conteudo["products"][0]["unidades"], 10)
 
+    def test_relatorio_mensal_soma_o_ano(self):
+        conteudo = self.client.get("/api/reports/monthly").get_json()
+
+        self.assertTrue(conteudo["history_available"])
+        self.assertEqual(len(conteudo["months"]), date.today().month)
+        self.assertEqual(conteudo["months"][-1]["units"], 1552)
+        self.assertEqual(conteudo["months"][-1]["month"], date.today().strftime("%Y-%m"))
+
     def test_csv_sem_data_mantem_todos_os_dados(self):
         csv = "produto;categoria;unidades;receita\nFone;Áudio;10;1000\n"
         self.client.post(

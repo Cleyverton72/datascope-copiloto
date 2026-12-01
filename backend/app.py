@@ -379,6 +379,38 @@ def report_summary():
     })
 
 
+@app.get("/api/reports/monthly")
+def report_monthly():
+    """Soma unidades e receita de cada mês do ano atual."""
+    with conectar() as conexao:
+        possui_historico = historico_disponivel(conexao)
+        if not possui_historico:
+            return jsonify({
+                "months": [],
+                "history_available": False,
+                "year": date.today().year,
+            })
+
+        linhas = conexao.execute(
+            """
+            SELECT strftime('%Y-%m', data_venda) AS month,
+                   SUM(unidades) AS units,
+                   SUM(receita) AS revenue
+            FROM vendas
+            WHERE date(data_venda) BETWEEN date(?) AND date(?)
+            GROUP BY strftime('%Y-%m', data_venda)
+            ORDER BY month
+            """,
+            [date(date.today().year, 1, 1).isoformat(), date.today().isoformat()],
+        ).fetchall()
+
+    return jsonify({
+        "months": [dict(linha) for linha in linhas],
+        "history_available": True,
+        "year": date.today().year,
+    })
+
+
 @app.get("/api/sources")
 def sources():
     """Lista as fontes que podem alimentar o painel."""
