@@ -57,6 +57,15 @@ class HistoricoVendasTest(unittest.TestCase):
         self.assertEqual(conteudo["months"][-1]["units"], 1552)
         self.assertEqual(conteudo["months"][-1]["month"], date.today().strftime("%Y-%m"))
 
+    def test_previsao_usa_os_tres_meses_mais_recentes(self):
+        conteudo = self.client.get("/api/reports/monthly").get_json()
+        recentes = conteudo["months"][-3:]
+        unidades_esperadas = round(sum(mes["units"] for mes in recentes) / len(recentes))
+
+        self.assertEqual(conteudo["forecast"]["based_on_months"], 3)
+        self.assertEqual(conteudo["forecast"]["units"], unidades_esperadas)
+        self.assertEqual(conteudo["forecast"]["method"], "Média dos últimos meses")
+
     def test_csv_sem_data_mantem_todos_os_dados(self):
         csv = "produto;categoria;unidades;receita\nFone;Áudio;10;1000\n"
         self.client.post(

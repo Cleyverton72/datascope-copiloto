@@ -379,6 +379,23 @@ def report_summary():
     })
 
 
+def calcular_previsao_mensal(meses):
+    """Estima o próximo mês usando a média dos três meses mais recentes."""
+    recentes = meses[-3:]
+    if not recentes:
+        return None
+
+    ano, mes = map(int, recentes[-1]["month"].split("-"))
+    proximo_ano, proximo_mes = (ano + 1, 1) if mes == 12 else (ano, mes + 1)
+    return {
+        "month": f"{proximo_ano:04d}-{proximo_mes:02d}",
+        "units": round(sum(item["units"] for item in recentes) / len(recentes)),
+        "revenue": round(sum(item["revenue"] for item in recentes) / len(recentes), 2),
+        "based_on_months": len(recentes),
+        "method": "Média dos últimos meses",
+    }
+
+
 @app.get("/api/reports/monthly")
 def report_monthly():
     """Soma unidades e receita de cada mês do ano atual."""
@@ -387,6 +404,7 @@ def report_monthly():
         if not possui_historico:
             return jsonify({
                 "months": [],
+                "forecast": None,
                 "history_available": False,
                 "year": date.today().year,
             })
@@ -404,8 +422,10 @@ def report_monthly():
             [date(date.today().year, 1, 1).isoformat(), date.today().isoformat()],
         ).fetchall()
 
+    meses = [dict(linha) for linha in linhas]
     return jsonify({
-        "months": [dict(linha) for linha in linhas],
+        "months": meses,
+        "forecast": calcular_previsao_mensal(meses),
         "history_available": True,
         "year": date.today().year,
     })
