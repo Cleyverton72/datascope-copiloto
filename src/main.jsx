@@ -428,6 +428,8 @@ function SourcesView({ fileName, apiStatus, salesApiSynced, productCount, syncin
 }
 
 function MonthlyTrend({ data }) {
+  const [metric, setMetric] = useState("revenue");
+
   if (!data.length) {
     return (
       <section className="report-panel monthly-panel monthly-empty">
@@ -437,12 +439,17 @@ function MonthlyTrend({ data }) {
     );
   }
 
-  const maxRevenue = Math.max(...data.map((month) => month.revenue), 1);
-  const bestMonth = [...data].sort((a, b) => b.revenue - a.revenue)[0];
+  const isRevenue = metric === "revenue";
+  const metricLabel = isRevenue ? "Receita" : "Unidades";
+  const metricKey = isRevenue ? "revenue" : "units";
+  const formatMetric = isRevenue ? formatMoney : formatNumber;
+  const formatCompactMetric = isRevenue ? formatCompactMoney : formatNumber;
+  const maxValue = Math.max(...data.map((month) => month[metricKey]), 1);
+  const bestMonth = [...data].sort((a, b) => b[metricKey] - a[metricKey])[0];
   const currentMonth = data.at(-1);
   const previousMonth = data.at(-2);
-  const change = previousMonth?.revenue
-    ? Math.round(((currentMonth.revenue - previousMonth.revenue) / previousMonth.revenue) * 100)
+  const change = previousMonth?.[metricKey]
+    ? Math.round(((currentMonth[metricKey] - previousMonth[metricKey]) / previousMonth[metricKey]) * 100)
     : 0;
   const monthName = (month) => new Date(`${month}-02T12:00:00`)
     .toLocaleDateString("pt-BR", { month: "short" })
@@ -451,10 +458,16 @@ function MonthlyTrend({ data }) {
   return (
     <section className="report-panel monthly-panel">
       <div className="report-panel-head monthly-head">
-        <div><span>Evolução</span><h2>Receita mês a mês</h2></div>
+        <div className="monthly-heading">
+          <div><span>Evolução</span><h2>{metricLabel} mês a mês</h2></div>
+          <div className="metric-toggle" role="group" aria-label="Medida do gráfico">
+            <button type="button" className={isRevenue ? "active" : ""} aria-pressed={isRevenue} onClick={() => setMetric("revenue")}>Receita</button>
+            <button type="button" className={!isRevenue ? "active" : ""} aria-pressed={!isRevenue} onClick={() => setMetric("units")}>Unidades</button>
+          </div>
+        </div>
         <div className="monthly-summary">
           <small>Melhor mês</small>
-          <strong>{monthName(bestMonth.month)} · {formatMoney(bestMonth.revenue)}</strong>
+          <strong>{monthName(bestMonth.month)} · {formatMetric(bestMonth[metricKey])}</strong>
           <em className={change < 0 ? "negative" : ""}>{change >= 0 ? "+" : ""}{change}% no último mês</em>
         </div>
       </div>
@@ -462,21 +475,25 @@ function MonthlyTrend({ data }) {
         <div
           className="monthly-chart"
           role="img"
-          aria-label="Gráfico da receita mensal"
+          aria-label={`Gráfico de ${metricLabel.toLowerCase()} por mês`}
           style={{ gridTemplateColumns: `repeat(${data.length}, minmax(48px, 1fr))` }}
         >
           {data.map((month) => (
             <div className="month-column" key={month.month} title={`${monthName(month.month)}: ${formatMoney(month.revenue)} e ${formatNumber(month.units)} unidades`}>
-              <span className="month-value">{formatCompactMoney(month.revenue)}</span>
-              <div className="month-track"><i style={{ height: `${Math.max((month.revenue / maxRevenue) * 100, 4)}%` }} /></div>
+              <span className="month-value">{formatCompactMetric(month[metricKey])}</span>
+              <div className="month-track"><i style={{ height: `${Math.max((month[metricKey] / maxValue) * 100, 4)}%` }} /></div>
               <strong>{monthName(month.month)}</strong>
             </div>
           ))}
         </div>
       </div>
       <footer className="monthly-footer">
-        <span><i /> Receita mensal</span>
-        <small>{formatNumber(data.reduce((total, month) => total + month.units, 0))} unidades no ano</small>
+        <span><i /> {metricLabel} mensal</span>
+        <small>
+          {isRevenue
+            ? `${formatNumber(data.reduce((total, month) => total + month.units, 0))} unidades no ano`
+            : `${formatMoney(data.reduce((total, month) => total + month.revenue, 0))} no ano`}
+        </small>
       </footer>
     </section>
   );

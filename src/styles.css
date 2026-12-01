@@ -162,6 +162,11 @@ button { cursor: pointer; }
 .report-panel-head button { color: #6453dc; background: transparent; border: 0; font-size: 13px; font-weight: 750; }
 .monthly-panel { overflow: hidden; }
 .monthly-head { align-items: flex-end; }
+.monthly-heading { min-width: 0; display: flex; align-items: flex-end; gap: 22px; }
+.metric-toggle { display: flex; gap: 3px; padding: 3px; background: #f3f1ff; border: 1px solid #e6e2ff; border-radius: 10px; }
+.metric-toggle button { padding: 7px 10px; color: #76718f; border-radius: 7px; cursor: pointer; transition: background .2s ease, color .2s ease, box-shadow .2s ease; }
+.metric-toggle button.active { color: #5848cf; background: #fff; box-shadow: 0 2px 8px rgba(75, 61, 173, .12); }
+.metric-toggle button:focus-visible { outline: 3px solid rgba(108, 92, 231, .24); outline-offset: 2px; }
 .monthly-summary { display: grid; justify-items: end; }
 .monthly-summary small, .monthly-summary strong, .monthly-summary em { display: block; }
 .monthly-summary strong { margin-top: 3px; color: #354057; font-size: 13px; }
@@ -419,6 +424,7 @@ button { cursor: pointer; }
   .report-heading-actions { width: 100%; align-items: stretch; flex-direction: column; }
   .report-heading-actions button, .report-engine { justify-content: center; }
   .monthly-head { align-items: flex-start; flex-direction: column; }
+  .monthly-heading { width: 100%; align-items: flex-start; flex-direction: column; gap: 12px; }
   .monthly-summary { justify-items: start; }
   .monthly-scroll { padding-inline: 14px; }
   .monthly-footer { align-items: flex-start; flex-direction: column; gap: 6px; }
