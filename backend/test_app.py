@@ -75,6 +75,26 @@ class HistoricoVendasTest(unittest.TestCase):
         self.assertEqual(conteudo["insight"]["direction"], "up")
         self.assertIn("mês anterior", conteudo["insight"]["message"])
 
+    def test_copiloto_responde_pergunta_de_previsao(self):
+        conteudo = self.client.post(
+            "/api/ask",
+            json={"question": "Qual a previsão do próximo mês?", "period": "year"},
+        ).get_json()
+
+        self.assertEqual(conteudo["answer"]["eyebrow"], "Previsão calculada em Python")
+        self.assertIn("estimativa", conteudo["answer"]["title"].lower())
+        self.assertIn("unidades previstas", conteudo["answer"]["highlight"])
+
+    def test_copiloto_responde_pergunta_de_tendencia(self):
+        conteudo = self.client.post(
+            "/api/ask",
+            json={"question": "As vendas estão crescendo?", "period": "year"},
+        ).get_json()
+
+        self.assertEqual(conteudo["answer"]["eyebrow"], "Tendência mensal calculada em Python")
+        self.assertIn("Receita", conteudo["answer"]["title"])
+        self.assertIn("%", conteudo["answer"]["highlight"])
+
     def test_csv_sem_data_mantem_todos_os_dados(self):
         csv = "produto;categoria;unidades;receita\nFone;Áudio;10;1000\n"
         self.client.post(

@@ -594,6 +594,21 @@ def ask():
             """,
             valores,
         ).fetchone()
+        meses = [dict(linha) for linha in conexao.execute(
+            """
+            SELECT strftime('%Y-%m', data_venda) AS month,
+                   SUM(unidades) AS units,
+                   SUM(receita) AS revenue
+            FROM vendas
+            WHERE date(data_venda) BETWEEN date(?) AND date(?)
+            GROUP BY strftime('%Y-%m', data_venda)
+            ORDER BY month
+            """,
+            [date(date.today().year, 1, 1).isoformat(), date.today().isoformat()],
+        ).fetchall()]
+
+    previsao = calcular_previsao_mensal(meses)
+    tendencia = detectar_variacao_mensal(meses)
 
     if not melhor:
         return jsonify({
@@ -609,7 +624,21 @@ def ask():
             "period": periodo,
         })
 
-    if "quantos" in text and "produto" in text:
+    if "previs" in text or ("proximo" in text and "mes" in text):
+        answer = {
+            "eyebrow": "Previsão calculada em Python",
+            "title": f"A estimativa é de {moeda(previsao['revenue'])} no próximo mês" if previsao else "Ainda não há meses suficientes para prever",
+            "body": f"A conta usa a média dos últimos {previsao['based_on_months']} meses e estima {previsao['units']} unidades. É uma estimativa, não uma garantia." if previsao else "Conecte uma fonte com datas para o DataScope calcular a média mensal.",
+            "highlight": f"{previsao['units']} unidades previstas" if previsao else "Histórico necessário",
+        }
+    elif any(palavra in text for palavra in ("crescendo", "crescimento", "tendencia", "queda", "caiu", "subiu")):
+        answer = {
+            "eyebrow": "Tendência mensal calculada em Python",
+            "title": tendencia["title"] if tendencia else "Ainda não há meses suficientes para comparar",
+            "body": f"{tendencia['message']} A comparação usa os dois meses mais recentes." if tendencia else "Conecte uma fonte com pelo menos dois meses de vendas.",
+            "highlight": f"{tendencia['change_percent']:+d}% no último mês" if tendencia else "Histórico necessário",
+        }
+    elif "quantos" in text and "produto" in text:
         answer = {
             "eyebrow": "Contagem SQL de produtos",
             "title": f"O banco possui {total['produtos']} produtos",

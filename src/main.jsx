@@ -63,18 +63,20 @@ const periodOptions = [
   { key: "year", label: `Ano de ${new Date().getFullYear()}` },
 ];
 
+const demoYear = new Date().getFullYear();
 const monthlyDemo = [
-  { month: "2026-01", units: 1535, revenue: 427877 },
-  { month: "2026-02", units: 1534, revenue: 427877 },
-  { month: "2026-03", units: 1534, revenue: 427876 },
-  { month: "2026-04", units: 1533, revenue: 427876 },
-  { month: "2026-05", units: 1532, revenue: 427876 },
-  { month: "2026-06", units: 1531, revenue: 427876 },
-  { month: "2026-07", units: 1530, revenue: 427876 },
-  { month: "2026-08", units: 1531, revenue: 427876 },
-  { month: "2026-09", units: 1321, revenue: 370550 },
-  { month: "2026-10", units: 1397, revenue: 389900 },
-  { month: "2026-11", units: 1552, revenue: 433780 },
+  { month: `${demoYear}-01`, units: 1535, revenue: 427877 },
+  { month: `${demoYear}-02`, units: 1534, revenue: 427877 },
+  { month: `${demoYear}-03`, units: 1534, revenue: 427876 },
+  { month: `${demoYear}-04`, units: 1533, revenue: 427876 },
+  { month: `${demoYear}-05`, units: 1532, revenue: 427876 },
+  { month: `${demoYear}-06`, units: 1531, revenue: 427876 },
+  { month: `${demoYear}-07`, units: 1530, revenue: 427876 },
+  { month: `${demoYear}-08`, units: 1531, revenue: 427876 },
+  { month: `${demoYear}-09`, units: 1531, revenue: 427876 },
+  { month: `${demoYear}-10`, units: 1321, revenue: 370550 },
+  { month: `${demoYear}-11`, units: 1397, revenue: 389900 },
+  { month: `${demoYear}-12`, units: 1552, revenue: 433780 },
 ];
 
 const apiDemoProducts = [
@@ -89,8 +91,8 @@ const chartColors = ["#6c5ce7", "#2f80ed", "#1dbb8a", "#f2a93b", "#e96d8c"];
 
 const queryExamples = [
   "Qual produto vendeu mais este mês?",
-  "Como está o faturamento?",
-  "Compare as categorias",
+  "Qual a previsão do próximo mês?",
+  "As vendas estão crescendo?",
 ];
 
 const chatSuggestions = [
@@ -98,6 +100,8 @@ const chatSuggestions = [
   "Qual produto vendeu menos?",
   "Quantos produtos existem?",
   "Qual categoria lidera a receita?",
+  "Qual a previsão do próximo mês?",
+  "As vendas estão crescendo?",
 ];
 
 const apiUrl = import.meta.env.DEV ? "http://localhost:5000" : "";
@@ -203,7 +207,7 @@ function calculateMonthlyInsight(months) {
   };
 }
 
-function createAnswer(question, productData = initialProducts) {
+function createAnswer(question, productData = initialProducts, monthData = monthlyDemo) {
   const normalized = question.toLocaleLowerCase("pt-BR");
   const bestProduct = [...productData].sort((a, b) => b.units - a.units)[0];
   const worstProduct = [...productData].sort((a, b) => a.units - b.units)[0];
@@ -217,6 +221,26 @@ function createAnswer(question, productData = initialProducts) {
     .sort((a, b) => b[1] - a[1])[0] || [];
   const categoryShare = totalRevenue ? Math.round((topCategoryRevenue / totalRevenue) * 100) : 0;
   const productShare = totalRevenue ? Math.round((bestProduct.revenue / totalRevenue) * 100) : 0;
+  const forecast = calculateMonthlyForecast(monthData);
+  const insight = calculateMonthlyInsight(monthData);
+
+  if (normalized.includes("previs") || (normalized.includes("próximo") && normalized.includes("mês"))) {
+    return {
+      eyebrow: "Previsão calculada no navegador",
+      title: forecast ? `A estimativa é de ${formatMoney(forecast.revenue)} no próximo mês` : "Ainda não há meses suficientes para prever",
+      body: forecast ? `A conta usa a média dos últimos ${forecast.based_on_months} meses e estima ${formatNumber(forecast.units)} unidades. É uma estimativa, não uma garantia.` : "Conecte uma fonte com datas para calcular a média mensal.",
+      highlight: forecast ? `${formatNumber(forecast.units)} unidades previstas` : "Histórico necessário",
+    };
+  }
+
+  if (["crescendo", "crescimento", "tendência", "queda", "caiu", "subiu"].some((word) => normalized.includes(word))) {
+    return {
+      eyebrow: "Tendência mensal",
+      title: insight?.title || "Ainda não há meses suficientes para comparar",
+      body: insight ? `${insight.message} A comparação usa os dois meses mais recentes.` : "Conecte uma fonte com pelo menos dois meses de vendas.",
+      highlight: insight ? `${insight.change_percent >= 0 ? "+" : ""}${insight.change_percent}% no último mês` : "Histórico necessário",
+    };
+  }
 
   if (normalized.includes("quantos") && normalized.includes("produto")) {
     return {
@@ -833,9 +857,9 @@ function App() {
         return result.answer;
       }
       await new Promise((resolve) => window.setTimeout(resolve, 650));
-      return createAnswer(nextQuestion, products);
+      return createAnswer(nextQuestion, products, monthlyData);
     } catch {
-      return createAnswer(nextQuestion, products);
+      return createAnswer(nextQuestion, products, monthlyData);
     }
   }
 
