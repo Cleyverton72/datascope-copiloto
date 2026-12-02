@@ -19,6 +19,7 @@ CORS(app)
 
 BASE_DIR = Path(__file__).resolve().parent
 DATABASE_PATH = Path(os.environ.get("DATASCOPE_DB", BASE_DIR / "datascope.db"))
+META_RECEITA_MENSAL = 500_000
 
 TOTAIS_DEMO = [
     {"produto": "Fone Wave Pro", "categoria": "Áudio", "mes": (412, 134960), "anterior": (366, 120000), "retrasado": (350, 116080), "ano": (4380, 1436640)},
@@ -437,6 +438,22 @@ def detectar_variacao_mensal(meses):
     }
 
 
+def calcular_meta_mensal(meses, meta=META_RECEITA_MENSAL):
+    """Calcula quanto da meta de receita foi alcançado no mês atual."""
+    if not meses:
+        return None
+
+    receita_atual = meses[-1]["revenue"]
+    restante = max(meta - receita_atual, 0)
+    return {
+        "target": meta,
+        "current": receita_atual,
+        "remaining": restante,
+        "progress_percent": round((receita_atual / meta) * 100),
+        "achieved": receita_atual >= meta,
+    }
+
+
 @app.get("/api/reports/monthly")
 def report_monthly():
     """Soma unidades e receita de cada mês do ano atual."""
@@ -457,6 +474,7 @@ def report_monthly():
         "months": meses,
         "forecast": calcular_previsao_mensal(meses),
         "insight": detectar_variacao_mensal(meses),
+        "goal": calcular_meta_mensal(meses),
         "history_available": True,
         "year": date.today().year,
     })
@@ -603,6 +621,7 @@ def ask():
 
     previsao = calcular_previsao_mensal(meses)
     tendencia = detectar_variacao_mensal(meses)
+    meta = calcular_meta_mensal(meses)
 
     if not melhor:
         return jsonify({
@@ -618,7 +637,21 @@ def ask():
             "period": periodo,
         })
 
-    if "previs" in text or ("proximo" in text and "mes" in text):
+    if "meta" in text:
+        detalhe_meta = (
+            "A meta já foi atingida."
+            if meta and meta["achieved"]
+            else f"Faltam {moeda(meta['remaining'])} para chegar a {moeda(meta['target'])}."
+            if meta
+            else "Conecte uma fonte com datas para acompanhar o progresso mensal."
+        )
+        answer = {
+            "eyebrow": "Meta mensal calculada em Python",
+            "title": f"A meta está {meta['progress_percent']}% concluída" if meta else "Ainda não há dados para calcular a meta",
+            "body": f"A receita atual é {moeda(meta['current'])}. {detalhe_meta}" if meta else detalhe_meta,
+            "highlight": "Meta atingida" if meta and meta["achieved"] else f"Faltam {moeda(meta['remaining'])}" if meta else "Histórico necessário",
+        }
+    elif "previs" in text or ("proximo" in text and "mes" in text):
         answer = {
             "eyebrow": "Previsão calculada em Python",
             "title": f"A estimativa é de {moeda(previsao['revenue'])} no próximo mês" if previsao else "Ainda não há meses suficientes para prever",
