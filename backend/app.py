@@ -380,6 +380,23 @@ def report_summary():
     })
 
 
+def listar_meses_ano_atual(conexao):
+    """Agrupa unidades e receita por mês do ano atual."""
+    linhas = conexao.execute(
+        """
+        SELECT strftime('%Y-%m', data_venda) AS month,
+               SUM(unidades) AS units,
+               SUM(receita) AS revenue
+        FROM vendas
+        WHERE date(data_venda) BETWEEN date(?) AND date(?)
+        GROUP BY strftime('%Y-%m', data_venda)
+        ORDER BY month
+        """,
+        [date(date.today().year, 1, 1).isoformat(), date.today().isoformat()],
+    ).fetchall()
+    return [dict(linha) for linha in linhas]
+
+
 def calcular_previsao_mensal(meses):
     """Estima o próximo mês usando a média dos três meses mais recentes."""
     recentes = meses[-3:]
@@ -434,20 +451,8 @@ def report_monthly():
                 "year": date.today().year,
             })
 
-        linhas = conexao.execute(
-            """
-            SELECT strftime('%Y-%m', data_venda) AS month,
-                   SUM(unidades) AS units,
-                   SUM(receita) AS revenue
-            FROM vendas
-            WHERE date(data_venda) BETWEEN date(?) AND date(?)
-            GROUP BY strftime('%Y-%m', data_venda)
-            ORDER BY month
-            """,
-            [date(date.today().year, 1, 1).isoformat(), date.today().isoformat()],
-        ).fetchall()
+        meses = listar_meses_ano_atual(conexao)
 
-    meses = [dict(linha) for linha in linhas]
     return jsonify({
         "months": meses,
         "forecast": calcular_previsao_mensal(meses),
@@ -594,18 +599,7 @@ def ask():
             """,
             valores,
         ).fetchone()
-        meses = [dict(linha) for linha in conexao.execute(
-            """
-            SELECT strftime('%Y-%m', data_venda) AS month,
-                   SUM(unidades) AS units,
-                   SUM(receita) AS revenue
-            FROM vendas
-            WHERE date(data_venda) BETWEEN date(?) AND date(?)
-            GROUP BY strftime('%Y-%m', data_venda)
-            ORDER BY month
-            """,
-            [date(date.today().year, 1, 1).isoformat(), date.today().isoformat()],
-        ).fetchall()]
+        meses = listar_meses_ano_atual(conexao)
 
     previsao = calcular_previsao_mensal(meses)
     tendencia = detectar_variacao_mensal(meses)
