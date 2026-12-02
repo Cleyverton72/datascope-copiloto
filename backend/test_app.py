@@ -66,6 +66,15 @@ class HistoricoVendasTest(unittest.TestCase):
         self.assertEqual(conteudo["forecast"]["units"], unidades_esperadas)
         self.assertEqual(conteudo["forecast"]["method"], "Média dos últimos meses")
 
+    def test_alerta_explica_a_variacao_mais_recente(self):
+        conteudo = self.client.get("/api/reports/monthly").get_json()
+        atual, anterior = conteudo["months"][-1], conteudo["months"][-2]
+        variacao_esperada = round(((atual["revenue"] - anterior["revenue"]) / anterior["revenue"]) * 100)
+
+        self.assertEqual(conteudo["insight"]["change_percent"], variacao_esperada)
+        self.assertEqual(conteudo["insight"]["direction"], "up")
+        self.assertIn("mês anterior", conteudo["insight"]["message"])
+
     def test_csv_sem_data_mantem_todos_os_dados(self):
         csv = "produto;categoria;unidades;receita\nFone;Áudio;10;1000\n"
         self.client.post(

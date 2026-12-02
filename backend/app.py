@@ -83,7 +83,8 @@ def criar_historico_demo():
             })
 
         for meses_atras, chave in ((2, "retrasado"), (1, "anterior"), (0, "mes")):
-            data_venda = inicio_mes(meses_atras).replace(day=15).isoformat()
+            dia = min(15, hoje.day) if meses_atras == 0 else 15
+            data_venda = inicio_mes(meses_atras).replace(day=dia).isoformat()
             vendas.append({
                 "produto": produto["produto"],
                 "categoria": produto["categoria"],
@@ -396,6 +397,29 @@ def calcular_previsao_mensal(meses):
     }
 
 
+def detectar_variacao_mensal(meses):
+    """Explica a mudança de receita entre os dois meses mais recentes."""
+    if len(meses) < 2 or not meses[-2]["revenue"]:
+        return None
+
+    atual, anterior = meses[-1], meses[-2]
+    variacao = round(((atual["revenue"] - anterior["revenue"]) / anterior["revenue"]) * 100)
+    if variacao >= 10:
+        direcao, nivel, titulo = "up", "positive", "Receita em alta"
+    elif variacao <= -10:
+        direcao, nivel, titulo = "down", "warning", "Queda de receita detectada"
+    else:
+        direcao, nivel, titulo = "stable", "neutral", "Receita estável"
+
+    return {
+        "direction": direcao,
+        "level": nivel,
+        "title": titulo,
+        "change_percent": variacao,
+        "message": f"O último mês ficou {abs(variacao)}% {'acima' if variacao >= 0 else 'abaixo'} do mês anterior.",
+    }
+
+
 @app.get("/api/reports/monthly")
 def report_monthly():
     """Soma unidades e receita de cada mês do ano atual."""
@@ -405,6 +429,7 @@ def report_monthly():
             return jsonify({
                 "months": [],
                 "forecast": None,
+                "insight": None,
                 "history_available": False,
                 "year": date.today().year,
             })
@@ -426,6 +451,7 @@ def report_monthly():
     return jsonify({
         "months": meses,
         "forecast": calcular_previsao_mensal(meses),
+        "insight": detectar_variacao_mensal(meses),
         "history_available": True,
         "year": date.today().year,
     })

@@ -188,6 +188,21 @@ function calculateMonthlyForecast(months) {
   };
 }
 
+function calculateMonthlyInsight(months) {
+  if (months.length < 2 || !months.at(-2).revenue) return null;
+  const current = months.at(-1);
+  const previous = months.at(-2);
+  const change = Math.round(((current.revenue - previous.revenue) / previous.revenue) * 100);
+  const direction = change >= 10 ? "up" : change <= -10 ? "down" : "stable";
+  return {
+    direction,
+    level: direction === "up" ? "positive" : direction === "down" ? "warning" : "neutral",
+    title: direction === "up" ? "Receita em alta" : direction === "down" ? "Queda de receita detectada" : "Receita estável",
+    change_percent: change,
+    message: `O último mês ficou ${Math.abs(change)}% ${change >= 0 ? "acima" : "abaixo"} do mês anterior.`,
+  };
+}
+
 function createAnswer(question, productData = initialProducts) {
   const normalized = question.toLocaleLowerCase("pt-BR");
   const bestProduct = [...productData].sort((a, b) => b.units - a.units)[0];
@@ -442,7 +457,7 @@ function SourcesView({ fileName, apiStatus, salesApiSynced, productCount, syncin
   );
 }
 
-function MonthlyTrend({ data, forecast }) {
+function MonthlyTrend({ data, forecast, insight }) {
   const [metric, setMetric] = useState("revenue");
 
   if (!data.length) {
@@ -503,14 +518,28 @@ function MonthlyTrend({ data, forecast }) {
           ))}
         </div>
       </div>
-      {forecast && (
-        <div className="forecast-strip">
-          <span className="forecast-icon"><Sparkles size={18} /></span>
-          <div>
-            <span>Estimativa para {monthName(forecast.month)}</span>
-            <strong>{formatMetric(forecastValue)}</strong>
-            <small>{forecast.method} · {forecast.based_on_months} meses analisados</small>
-          </div>
+      {(forecast || insight) && (
+        <div className="monthly-intelligence">
+          {forecast && (
+            <div className="forecast-strip">
+              <span className="forecast-icon"><Sparkles size={18} /></span>
+              <div>
+                <span>Estimativa para {monthName(forecast.month)}</span>
+                <strong>{formatMetric(forecastValue)}</strong>
+                <small>{forecast.method} · {forecast.based_on_months} meses analisados</small>
+              </div>
+            </div>
+          )}
+          {insight && (
+            <div className={`trend-insight ${insight.level} ${insight.direction}`}>
+              <span className="forecast-icon"><TrendingUp size={18} /></span>
+              <div>
+                <span>Análise automática</span>
+                <strong>{insight.title}</strong>
+                <small>{insight.message}</small>
+              </div>
+            </div>
+          )}
         </div>
       )}
       <footer className="monthly-footer">
@@ -525,7 +554,7 @@ function MonthlyTrend({ data, forecast }) {
   );
 }
 
-function ReportsView({ products, summary, monthlyData, monthlyForecast, fileName, periodLabel, pythonReport, onDownload, onBack }) {
+function ReportsView({ products, summary, monthlyData, monthlyForecast, monthlyInsight, fileName, periodLabel, pythonReport, onDownload, onBack }) {
   const categories = useMemo(() => {
     const grouped = products.reduce((result, product) => {
       const current = result[product.category] || { name: product.category, units: 0, revenue: 0 };
@@ -562,7 +591,7 @@ function ReportsView({ products, summary, monthlyData, monthlyForecast, fileName
         <div><span>Produto líder</span><strong>{bestProduct.name}</strong><small>{formatMoney(bestProduct.revenue)} em receita</small></div>
       </section>
 
-      <MonthlyTrend data={monthlyData} forecast={monthlyForecast} />
+      <MonthlyTrend data={monthlyData} forecast={monthlyForecast} insight={monthlyInsight} />
 
       <section className="report-layout">
         <article className="report-panel category-report">
@@ -691,6 +720,7 @@ function App() {
   const [localDatedRows, setLocalDatedRows] = useState(null);
   const [monthlyData, setMonthlyData] = useState(monthlyDemo);
   const [monthlyForecast, setMonthlyForecast] = useState(() => calculateMonthlyForecast(monthlyDemo));
+  const [monthlyInsight, setMonthlyInsight] = useState(() => calculateMonthlyInsight(monthlyDemo));
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState(() => createAnswer("produto", initialProducts));
   const [loading, setLoading] = useState(false);
@@ -781,10 +811,12 @@ function App() {
       .then((result) => {
         setMonthlyData(result.months || []);
         setMonthlyForecast(result.forecast || null);
+        setMonthlyInsight(result.insight || null);
       })
       .catch(() => {
         setMonthlyData([]);
         setMonthlyForecast(null);
+        setMonthlyInsight(null);
       });
   }, [apiStatus, fileName]);
 
@@ -870,6 +902,7 @@ function App() {
         const months = parsedCsv.historyAvailable ? groupMonthlyRows(parsedCsv.datedRows) : [];
         setMonthlyData(months);
         setMonthlyForecast(calculateMonthlyForecast(months));
+        setMonthlyInsight(calculateMonthlyInsight(months));
       }
       setAnswer(createAnswer("produto", dashboardProducts));
       setNoticeType("success");
@@ -914,6 +947,7 @@ function App() {
       if (apiStatus === "offline") {
         setMonthlyData([]);
         setMonthlyForecast(null);
+        setMonthlyInsight(null);
       }
       setAnswer({
         ...createAnswer("produto", syncedProducts),
@@ -1064,6 +1098,7 @@ function App() {
               summary={summary}
               monthlyData={monthlyData}
               monthlyForecast={monthlyForecast}
+              monthlyInsight={monthlyInsight}
               fileName={fileName}
               periodLabel={periodLabel}
               pythonReport={pythonReport}
