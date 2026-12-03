@@ -82,6 +82,8 @@ class HistoricoVendasTest(unittest.TestCase):
         self.assertEqual(conteudo["goal"]["target"], 500_000)
         self.assertEqual(conteudo["goal"]["current"], receita_atual)
         self.assertEqual(conteudo["goal"]["progress_percent"], round((receita_atual / 500_000) * 100))
+        self.assertGreater(conteudo["goal"]["days_remaining"], 0)
+        self.assertGreater(conteudo["goal"]["daily_required"], 0)
 
     def test_meta_mensal_aceita_um_valor_escolhido(self):
         conteudo = self.client.get("/api/reports/monthly?goal=600000").get_json()
@@ -119,6 +121,15 @@ class HistoricoVendasTest(unittest.TestCase):
         self.assertEqual(conteudo["answer"]["eyebrow"], "Meta mensal calculada em Python")
         self.assertIn(f"{round((receita_atual / meta) * 100)}%", conteudo["answer"]["title"])
         self.assertIn("Faltam", conteudo["answer"]["highlight"])
+
+    def test_copiloto_calcula_o_ritmo_diario(self):
+        conteudo = self.client.post(
+            "/api/ask",
+            json={"question": "Quanto preciso vender por dia?", "period": "year", "goal": 600_000},
+        ).get_json()
+
+        self.assertEqual(conteudo["answer"]["eyebrow"], "Ritmo diário calculado em Python")
+        self.assertIn("por dia", conteudo["answer"]["highlight"])
 
     def test_csv_sem_data_mantem_todos_os_dados(self):
         csv = "produto;categoria;unidades;receita\nFone;Áudio;10;1000\n"

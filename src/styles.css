@@ -207,6 +207,7 @@ button { cursor: pointer; }
 .goal-copy > strong { margin-top: 2px; overflow: hidden; color: #225f88; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
 .goal-progress.achieved .goal-copy > strong { color: #17684f; }
 .goal-copy > small { margin-top: 5px; color: #718296; font-size: 12px; }
+.goal-copy > small.goal-daily { margin-top: 3px; color: #2f70b8; font-weight: 750; }
 .goal-track { height: 6px; margin-top: 8px; overflow: hidden; background: rgba(47,128,237,.14); border-radius: 20px; }
 .goal-track i { display: block; height: 100%; background: linear-gradient(90deg, #2f80ed, #67b8e8); border-radius: inherit; }
 .goal-progress.achieved .goal-track i { background: #1aa174; }

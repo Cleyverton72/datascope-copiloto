@@ -96,6 +96,7 @@ const queryExamples = [
   "Qual a previsão do próximo mês?",
   "As vendas estão crescendo?",
   "Quanto falta para bater a meta?",
+  "Quanto preciso vender por dia?",
 ];
 
 const chatSuggestions = [
@@ -106,6 +107,7 @@ const chatSuggestions = [
   "Qual a previsão do próximo mês?",
   "As vendas estão crescendo?",
   "Quanto falta para bater a meta?",
+  "Quanto preciso vender por dia?",
 ];
 
 const apiUrl = import.meta.env.DEV ? "http://localhost:5000" : "";
@@ -214,12 +216,18 @@ function calculateMonthlyInsight(months) {
 function calculateMonthlyGoal(months, target = monthlyRevenueGoal) {
   if (!months.length) return null;
   const current = months.at(-1).revenue;
+  const today = new Date();
+  const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+  const daysRemaining = lastDay - today.getDate() + 1;
+  const remaining = Math.max(target - current, 0);
   return {
     target,
     current,
-    remaining: Math.max(target - current, 0),
+    remaining,
     progress_percent: Math.round((current / target) * 100),
     achieved: current >= target,
+    days_remaining: daysRemaining,
+    daily_required: remaining ? remaining / daysRemaining : 0,
   };
 }
 
@@ -245,6 +253,17 @@ function createAnswer(question, productData = initialProducts, monthData = month
   const forecast = calculateMonthlyForecast(monthData);
   const insight = calculateMonthlyInsight(monthData);
   const goal = calculateMonthlyGoal(monthData, goalTarget);
+
+  if (normalized.includes("por dia") || normalized.includes("diário") || normalized.includes("diario")) {
+    return {
+      eyebrow: "Ritmo diário",
+      title: goal ? `O ritmo necessário é ${formatMoney(goal.daily_required)} por dia` : "Ainda não há dados para calcular o ritmo diário",
+      body: goal
+        ? (goal.achieved ? "A meta do mês já foi atingida." : `Faltam ${goal.days_remaining} dias no mês e ${formatMoney(goal.remaining)} para atingir a meta.`)
+        : "Conecte uma fonte com datas para calcular o ritmo diário.",
+      highlight: goal ? `${formatMoney(goal.daily_required)} por dia` : "Histórico necessário",
+    };
+  }
 
   if (normalized.includes("meta")) {
     return {
@@ -625,6 +644,7 @@ function MonthlyTrend({ data, forecast, insight, goal, onGoalChange }) {
                   <i style={{ width: `${Math.min(Math.max(goal.progress_percent, 2), 100)}%` }} />
                 </div>
                 <small>{goal.achieved ? "Meta atingida" : `Faltam ${formatMoney(goal.remaining)}`}</small>
+                {!goal.achieved && <small className="goal-daily">{formatMoney(goal.daily_required)} por dia · {goal.days_remaining} dias restantes</small>}
                 {editingGoal && (
                   <form className="goal-form" onSubmit={saveGoal}>
                     <span>R$</span>

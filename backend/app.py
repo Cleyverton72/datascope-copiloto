@@ -6,6 +6,7 @@ import os
 import sqlite3
 import unicodedata
 import json
+from calendar import monthrange
 from datetime import date, datetime
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -452,12 +453,16 @@ def calcular_meta_mensal(meses, meta=META_RECEITA_MENSAL):
 
     receita_atual = meses[-1]["revenue"]
     restante = max(meta - receita_atual, 0)
+    hoje = date.today()
+    dias_restantes = monthrange(hoje.year, hoje.month)[1] - hoje.day + 1
     return {
         "target": meta,
         "current": receita_atual,
         "remaining": restante,
         "progress_percent": round((receita_atual / meta) * 100),
         "achieved": receita_atual >= meta,
+        "days_remaining": dias_restantes,
+        "daily_required": round(restante / dias_restantes, 2) if restante else 0,
     }
 
 
@@ -644,7 +649,14 @@ def ask():
             "period": periodo,
         })
 
-    if "meta" in text:
+    if "por dia" in text or "diari" in text:
+        answer = {
+            "eyebrow": "Ritmo diário calculado em Python",
+            "title": f"O ritmo necessário é {moeda(meta['daily_required'])} por dia" if meta else "Ainda não há dados para calcular o ritmo diário",
+            "body": f"Faltam {meta['days_remaining']} dias no mês e {moeda(meta['remaining'])} para atingir a meta." if meta and not meta["achieved"] else "A meta do mês já foi atingida." if meta else "Conecte uma fonte com datas para calcular o ritmo diário.",
+            "highlight": f"{moeda(meta['daily_required'])} por dia" if meta else "Histórico necessário",
+        }
+    elif "meta" in text:
         detalhe_meta = (
             "A meta já foi atingida."
             if meta and meta["achieved"]
