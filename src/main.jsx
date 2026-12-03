@@ -79,6 +79,14 @@ const monthlyDemo = [
   { month: `${demoYear}-12`, units: 1552, revenue: 433780 },
 ];
 
+const regionalTrendsDemo = rankRegionTrends([
+  { region: "Sudeste", current: 134960, previous: 120000 },
+  { region: "Sul", current: 106800, previous: 95200 },
+  { region: "Nordeste", current: 74500, previous: 67500 },
+  { region: "Norte", current: 48620, previous: 44000 },
+  { region: "Centro-Oeste", current: 68900, previous: 63200 },
+]);
+
 const apiDemoProducts = [
   { name: "Notebook Air 14", category: "Informática", region: "Sudeste", units: 518, revenue: 181300, color: "#6c5ce7" },
   { name: "Monitor View 27", category: "Informática", region: "Sul", units: 402, revenue: 128640, color: "#2f80ed" },
@@ -98,6 +106,7 @@ const queryExamples = [
   "Quanto falta para bater a meta?",
   "Quanto preciso vender por dia?",
   "Qual região vendeu mais?",
+  "Qual região cresceu mais?",
 ];
 
 const chatSuggestions = [
@@ -110,6 +119,7 @@ const chatSuggestions = [
   "Quanto falta para bater a meta?",
   "Quanto preciso vender por dia?",
   "Qual região vendeu mais?",
+  "Qual região cresceu mais?",
 ];
 
 const apiUrl = import.meta.env.DEV ? "http://localhost:5000" : "";
@@ -152,6 +162,50 @@ function mapApiRegions(regions = []) {
     units: Number(region.unidades),
     revenue: Number(region.receita),
   }));
+}
+
+function rankRegionTrends(items = []) {
+  return items
+    .map((item) => {
+      const change = item.previous
+        ? Math.round(((item.current - item.previous) / item.previous) * 100)
+        : (item.current ? 100 : 0);
+      return {
+        ...item,
+        change_percent: change,
+        direction: change > 0 ? "up" : change < 0 ? "down" : "stable",
+      };
+    })
+    .sort((a, b) => b.change_percent - a.change_percent);
+}
+
+function mapApiRegionTrends(trends = []) {
+  return trends.map((item) => ({
+    region: item.region,
+    current: Number(item.current),
+    previous: Number(item.previous),
+    change_percent: Number(item.change_percent),
+    direction: item.direction,
+  }));
+}
+
+function calculateRegionTrends(rows = []) {
+  const today = new Date();
+  const monthKey = (year, month) => `${year}-${String(month + 1).padStart(2, "0")}`;
+  const currentKey = monthKey(today.getFullYear(), today.getMonth());
+  const previousDate = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+  const previousKey = monthKey(previousDate.getFullYear(), previousDate.getMonth());
+  const grouped = new Map();
+
+  rows.forEach((row) => {
+    const saleMonth = row.date?.slice(0, 7);
+    if (![currentKey, previousKey].includes(saleMonth)) return;
+    const region = row.region || "Não informada";
+    const item = grouped.get(region) || { region, current: 0, previous: 0 };
+    item[saleMonth === currentKey ? "current" : "previous"] += row.revenue;
+    grouped.set(region, item);
+  });
+  return rankRegionTrends([...grouped.values()]);
 }
 
 function groupProductsByRegion(products) {
@@ -273,7 +327,7 @@ function readStoredMonthlyGoal() {
   return storedGoal > 0 ? storedGoal : monthlyRevenueGoal;
 }
 
-function createAnswer(question, productData = initialProducts, monthData = monthlyDemo, goalTarget = monthlyRevenueGoal, regionData = groupProductsByRegion(productData)) {
+function createAnswer(question, productData = initialProducts, monthData = monthlyDemo, goalTarget = monthlyRevenueGoal, regionData = groupProductsByRegion(productData), regionTrends = regionalTrendsDemo) {
   const normalized = question.toLocaleLowerCase("pt-BR");
   const bestProduct = [...productData].sort((a, b) => b.units - a.units)[0];
   const worstProduct = [...productData].sort((a, b) => a.units - b.units)[0];
@@ -292,6 +346,7 @@ function createAnswer(question, productData = initialProducts, monthData = month
   const forecast = calculateMonthlyForecast(monthData);
   const insight = calculateMonthlyInsight(monthData);
   const goal = calculateMonthlyGoal(monthData, goalTarget);
+  const topRegionGrowth = regionTrends[0];
 
   if (normalized.includes("por dia") || normalized.includes("diário") || normalized.includes("diario")) {
     return {
@@ -321,6 +376,15 @@ function createAnswer(question, productData = initialProducts, monthData = month
       title: forecast ? `A estimativa é de ${formatMoney(forecast.revenue)} no próximo mês` : "Ainda não há meses suficientes para prever",
       body: forecast ? `A conta usa a média dos últimos ${forecast.based_on_months} meses e estima ${formatNumber(forecast.units)} unidades. É uma estimativa, não uma garantia.` : "Conecte uma fonte com datas para calcular a média mensal.",
       highlight: forecast ? `${formatNumber(forecast.units)} unidades previstas` : "Histórico necessário",
+    };
+  }
+
+  if ((normalized.includes("região") || normalized.includes("regiao")) && ["cresceu", "crescimento", "alta", "subiu"].some((word) => normalized.includes(word))) {
+    return {
+      eyebrow: "Crescimento regional",
+      title: topRegionGrowth ? `${topRegionGrowth.region} teve o maior crescimento` : "Ainda não há dois meses para comparar",
+      body: topRegionGrowth ? `A receita passou de ${formatMoney(topRegionGrowth.previous)} para ${formatMoney(topRegionGrowth.current)}.` : "Conecte vendas com datas do mês atual e do mês anterior.",
+      highlight: topRegionGrowth ? `${topRegionGrowth.change_percent >= 0 ? "+" : ""}${topRegionGrowth.change_percent}% no mês` : "Histórico necessário",
     };
   }
 
@@ -724,7 +788,7 @@ function BreakdownBars({ items }) {
   );
 }
 
-function ReportsView({ products, regions, summary, monthlyData, monthlyForecast, monthlyInsight, monthlyGoal, onGoalChange, fileName, periodLabel, pythonReport, onDownload, onBack }) {
+function ReportsView({ products, regions, regionTrends, summary, monthlyData, monthlyForecast, monthlyInsight, monthlyGoal, onGoalChange, fileName, periodLabel, pythonReport, onDownload, onBack }) {
   const categories = useMemo(() => {
     const grouped = products.reduce((result, product) => {
       const current = result[product.category] || { name: product.category, units: 0, revenue: 0 };
@@ -786,6 +850,15 @@ function ReportsView({ products, regions, summary, monthlyData, monthlyForecast,
           <small>{regions.length} regiões</small>
         </div>
         <BreakdownBars items={regions} />
+        <div className="regional-trends" aria-label="Crescimento por região">
+          {regionTrends.map((item) => (
+            <div className={`regional-trend ${item.direction}`} key={item.region}>
+              <span>{item.region}</span>
+              <strong>{item.change_percent >= 0 ? "+" : ""}{item.change_percent}%</strong>
+              <small>{formatMoney(item.current)} neste mês</small>
+            </div>
+          ))}
+        </div>
       </section>
 
       <section className="report-panel product-table-panel">
@@ -884,6 +957,7 @@ function AskView({ messages, question, setQuestion, onSubmit, loading, apiStatus
 function App() {
   const [products, setProducts] = useState(initialProducts);
   const [regionData, setRegionData] = useState(() => groupProductsByRegion(initialProducts));
+  const [regionTrends, setRegionTrends] = useState(regionalTrendsDemo);
   const [period, setPeriod] = useState("month");
   const [periodMenuOpen, setPeriodMenuOpen] = useState(false);
   const [historyAvailable, setHistoryAvailable] = useState(true);
@@ -956,6 +1030,7 @@ function App() {
         if (!currentProducts.length) return;
         setProducts(currentProducts);
         setRegionData(mapApiRegions(result.regions));
+        setRegionTrends(mapApiRegionTrends(result.region_trends));
         setAnswer(createAnswer("produto", currentProducts));
         setFileName("SQLite — dados atuais");
         setHistoryAvailable(Boolean(result.history_available));
@@ -974,7 +1049,10 @@ function App() {
         if (!response.ok) throw new Error("Relatório Python indisponível");
         return response.json();
       })
-      .then(setPythonReport)
+      .then((result) => {
+        setPythonReport(result);
+        setRegionTrends(mapApiRegionTrends(result.region_trends));
+      })
       .catch(() => setPythonReport(null));
   }, [activeView, apiStatus, period]);
 
@@ -1010,9 +1088,9 @@ function App() {
         return result.answer;
       }
       await new Promise((resolve) => window.setTimeout(resolve, 650));
-      return createAnswer(nextQuestion, products, monthlyData, monthlyGoalTarget, regionData);
+      return createAnswer(nextQuestion, products, monthlyData, monthlyGoalTarget, regionData, regionTrends);
     } catch {
-      return createAnswer(nextQuestion, products, monthlyData, monthlyGoalTarget, regionData);
+      return createAnswer(nextQuestion, products, monthlyData, monthlyGoalTarget, regionData, regionTrends);
     }
   }
 
@@ -1053,6 +1131,7 @@ function App() {
       const parsedCsv = parseSalesCsv(await file.text());
       let dashboardProducts = parsedCsv.products;
       let dashboardRegions = parsedCsv.regions;
+      let dashboardRegionTrends = calculateRegionTrends(parsedCsv.datedRows);
       let nextHistoryAvailable = apiStatus === "offline" && parsedCsv.historyAvailable;
       let nextPeriod = nextHistoryAvailable ? "month" : "all";
       if (nextHistoryAvailable) {
@@ -1070,11 +1149,13 @@ function App() {
         if (!response.ok) throw new Error(result.error || "O Python não conseguiu gravar o CSV no banco SQL.");
         dashboardProducts = mapApiProducts(result.products);
         dashboardRegions = mapApiRegions(result.regions);
+        dashboardRegionTrends = mapApiRegionTrends(result.region_trends);
         nextHistoryAvailable = Boolean(result.history_available);
         nextPeriod = result.period || (nextHistoryAvailable ? "month" : "all");
       }
       setProducts(dashboardProducts);
       setRegionData(dashboardRegions);
+      setRegionTrends(dashboardRegionTrends);
       setFileName(file.name);
       setSalesApiSynced(false);
       setHistoryAvailable(nextHistoryAvailable);
@@ -1103,6 +1184,7 @@ function App() {
     try {
       let syncedProducts;
       let syncedRegions;
+      let syncedRegionTrends;
       let sourceLabel;
       let nextHistoryAvailable = false;
       let nextPeriod = "all";
@@ -1113,6 +1195,7 @@ function App() {
         if (!response.ok) throw new Error(result.error || "A API de vendas não respondeu.");
         syncedProducts = mapApiProducts(result.products);
         syncedRegions = mapApiRegions(result.regions);
+        syncedRegionTrends = mapApiRegionTrends(result.region_trends);
         sourceLabel = result.source === "demo" ? "API Vendas — demonstração" : "API Vendas — externa";
         nextHistoryAvailable = Boolean(result.history_available);
         nextPeriod = result.period || (nextHistoryAvailable ? "month" : "all");
@@ -1120,11 +1203,13 @@ function App() {
         await new Promise((resolve) => window.setTimeout(resolve, 700));
         syncedProducts = apiDemoProducts;
         syncedRegions = groupProductsByRegion(apiDemoProducts);
+        syncedRegionTrends = [];
         sourceLabel = "API Vendas — demonstração";
       }
 
       setProducts(syncedProducts);
       setRegionData(syncedRegions);
+      setRegionTrends(syncedRegionTrends);
       setFileName(sourceLabel);
       setSalesApiSynced(true);
       setHistoryAvailable(nextHistoryAvailable);
@@ -1168,22 +1253,26 @@ function App() {
     try {
       let nextProducts = periodDatasets[nextPeriod];
       let nextRegions = groupProductsByRegion(nextProducts);
+      let nextRegionTrends = regionTrends;
       if (apiStatus === "online") {
         const response = await fetch(`${apiUrl}/api/sql/products?period=${nextPeriod}`);
         const result = await response.json();
         if (!response.ok) throw new Error("O Python não conseguiu consultar esse período.");
         nextProducts = mapApiProducts(result.products);
         nextRegions = mapApiRegions(result.regions);
+        nextRegionTrends = mapApiRegionTrends(result.region_trends);
         if (!nextProducts.length) throw new Error("Não existem vendas nesse período.");
       } else if (localDatedRows) {
         nextProducts = groupDatedProducts(localDatedRows, nextPeriod);
         nextRegions = groupDatedRegions(localDatedRows, nextPeriod);
+        nextRegionTrends = calculateRegionTrends(localDatedRows);
         if (!nextProducts.length) throw new Error("Não existem vendas nesse período.");
       }
       const nextLabel = periodOptions.find((option) => option.key === nextPeriod)?.label || "Período escolhido";
       setPeriod(nextPeriod);
       setProducts(nextProducts);
       setRegionData(nextRegions);
+      setRegionTrends(nextRegionTrends);
       setAnswer(createAnswer("produto", nextProducts));
       setNoticeType("success");
       setNotice(`Painel atualizado para: ${nextLabel}.`);
@@ -1286,6 +1375,7 @@ function App() {
             <ReportsView
               products={products}
               regions={regionData}
+              regionTrends={regionTrends}
               summary={summary}
               monthlyData={monthlyData}
               monthlyForecast={monthlyForecast}

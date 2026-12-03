@@ -7,7 +7,7 @@ import sqlite3
 import unicodedata
 import json
 from calendar import monthrange
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -232,6 +232,48 @@ def listar_regioes(periodo="all"):
     return [dict(linha) for linha in linhas], possui_historico, periodo_aplicado
 
 
+def calcular_tendencias_regioes(conexao):
+    """Compara a receita regional do mês atual com o mês anterior."""
+    inicio_atual = inicio_mes(0)
+    inicio_anterior = inicio_mes(1)
+    fim_anterior = inicio_atual - timedelta(days=1)
+    linhas = conexao.execute(
+        """
+        SELECT COALESCE(NULLIF(regiao, ''), 'Não informada') AS regiao,
+               SUM(CASE WHEN date(data_venda) BETWEEN date(?) AND date(?) THEN receita ELSE 0 END) AS atual,
+               SUM(CASE WHEN date(data_venda) BETWEEN date(?) AND date(?) THEN receita ELSE 0 END) AS anterior
+        FROM vendas
+        WHERE date(data_venda) BETWEEN date(?) AND date(?)
+        GROUP BY COALESCE(NULLIF(regiao, ''), 'Não informada')
+        """,
+        (
+            inicio_atual.isoformat(), date.today().isoformat(),
+            inicio_anterior.isoformat(), fim_anterior.isoformat(),
+            inicio_anterior.isoformat(), date.today().isoformat(),
+        ),
+    ).fetchall()
+
+    tendencias = []
+    for linha in linhas:
+        atual = linha["atual"] or 0
+        anterior = linha["anterior"] or 0
+        variacao = round(((atual - anterior) / anterior) * 100) if anterior else (100 if atual else 0)
+        tendencias.append({
+            "region": linha["regiao"],
+            "current": atual,
+            "previous": anterior,
+            "change_percent": variacao,
+            "direction": "up" if variacao > 0 else "down" if variacao < 0 else "stable",
+        })
+    return sorted(tendencias, key=lambda item: item["change_percent"], reverse=True)
+
+
+def listar_tendencias_regioes():
+    """Abre o banco e reaproveita o cálculo de crescimento regional."""
+    with conectar() as conexao:
+        return calcular_tendencias_regioes(conexao)
+
+
 def normalizar(texto):
     """Remove acentos e deixa um texto pronto para comparação."""
     sem_acentos = unicodedata.normalize("NFD", texto or "")
@@ -360,9 +402,11 @@ def sql_products():
     periodo_solicitado = request.args.get("period", "all")
     produtos, possui_historico, periodo = listar_produtos(periodo_solicitado)
     regioes, _, _ = listar_regioes(periodo_solicitado)
+    tendencias_regioes = listar_tendencias_regioes()
     return jsonify({
         "products": produtos,
         "regions": regioes,
+        "region_trends": tendencias_regioes,
         "history_available": possui_historico,
         "period": periodo,
     })
@@ -410,12 +454,14 @@ def report_summary():
             """,
             valores,
         ).fetchall()
+        tendencias_regioes = calcular_tendencias_regioes(conexao)
 
     return jsonify({
         "summary": dict(resumo),
         "categories": [dict(categoria) for categoria in categorias],
         "products": [dict(produto) for produto in produtos],
         "regions": [dict(regiao) for regiao in regioes],
+        "region_trends": tendencias_regioes,
         "generated_by": "Python + SQLite",
         "history_available": possui_historico,
         "period": periodo,
@@ -555,11 +601,13 @@ def sync_sales_api():
         salvar_produtos(produtos)
         produtos_agrupados, possui_historico, periodo = listar_produtos("month")
         regioes, _, _ = listar_regioes(periodo)
+        tendencias_regioes = listar_tendencias_regioes()
         return jsonify({
             "message": "API de vendas sincronizada com o SQLite.",
             "source": origem,
             "products": produtos_agrupados,
             "regions": regioes,
+            "region_trends": tendencias_regioes,
             "history_available": possui_historico,
             "period": periodo,
         })
@@ -622,10 +670,12 @@ def upload():
     salvar_produtos(produtos)
     produtos_agrupados, possui_historico, periodo = listar_produtos("month")
     regioes, _, _ = listar_regioes(periodo)
+    tendencias_regioes = listar_tendencias_regioes()
     return jsonify({
         "message": "Planilha gravada no SQLite.",
         "products": produtos_agrupados,
         "regions": regioes,
+        "region_trends": tendencias_regioes,
         "history_available": possui_historico,
         "period": periodo,
     })
@@ -687,6 +737,7 @@ def ask():
             """,
             valores,
         ).fetchone()
+        tendencias_regioes = calcular_tendencias_regioes(conexao)
         meses = listar_meses_ano_atual(conexao)
 
     previsao = calcular_previsao_mensal(meses)
@@ -707,7 +758,15 @@ def ask():
             "period": periodo,
         })
 
-    if "por dia" in text or "diari" in text:
+    if "regiao" in text and any(palavra in text for palavra in ("cresceu", "crescimento", "alta", "subiu")):
+        destaque = tendencias_regioes[0] if tendencias_regioes else None
+        answer = {
+            "eyebrow": "Crescimento regional calculado em Python",
+            "title": f"{destaque['region']} teve o maior crescimento" if destaque else "Ainda não há dois meses para comparar",
+            "body": f"A receita passou de {moeda(destaque['previous'])} para {moeda(destaque['current'])}." if destaque else "Conecte vendas com datas do mês atual e do mês anterior.",
+            "highlight": f"{destaque['change_percent']:+d}% no mês" if destaque else "Histórico necessário",
+        }
+    elif "por dia" in text or "diari" in text:
         answer = {
             "eyebrow": "Ritmo diário calculado em Python",
             "title": f"O ritmo necessário é {moeda(meta['daily_required'])} por dia" if meta else "Ainda não há dados para calcular o ritmo diário",
