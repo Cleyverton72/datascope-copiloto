@@ -83,6 +83,11 @@ class HistoricoVendasTest(unittest.TestCase):
         self.assertEqual(conteudo["goal"]["current"], receita_atual)
         self.assertEqual(conteudo["goal"]["progress_percent"], round((receita_atual / 500_000) * 100))
 
+    def test_meta_mensal_aceita_um_valor_escolhido(self):
+        conteudo = self.client.get("/api/reports/monthly?goal=600000").get_json()
+
+        self.assertEqual(conteudo["goal"]["target"], 600_000)
+
     def test_copiloto_responde_pergunta_de_previsao(self):
         conteudo = self.client.post(
             "/api/ask",
@@ -104,13 +109,15 @@ class HistoricoVendasTest(unittest.TestCase):
         self.assertIn("%", conteudo["answer"]["highlight"])
 
     def test_copiloto_responde_pergunta_sobre_a_meta(self):
+        meta = 600_000
+        receita_atual = self.client.get("/api/reports/monthly").get_json()["months"][-1]["revenue"]
         conteudo = self.client.post(
             "/api/ask",
-            json={"question": "Quanto falta para bater a meta?", "period": "year"},
+            json={"question": "Quanto falta para bater a meta?", "period": "year", "goal": meta},
         ).get_json()
 
         self.assertEqual(conteudo["answer"]["eyebrow"], "Meta mensal calculada em Python")
-        self.assertIn("%", conteudo["answer"]["title"])
+        self.assertIn(f"{round((receita_atual / meta) * 100)}%", conteudo["answer"]["title"])
         self.assertIn("Faltam", conteudo["answer"]["highlight"])
 
     def test_csv_sem_data_mantem_todos_os_dados(self):

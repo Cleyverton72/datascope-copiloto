@@ -89,6 +89,7 @@ const apiDemoProducts = [
 
 const chartColors = ["#6c5ce7", "#2f80ed", "#1dbb8a", "#f2a93b", "#e96d8c"];
 const monthlyRevenueGoal = 500000;
+const monthlyGoalStorageKey = "datascope-monthly-goal";
 
 const queryExamples = [
   "Qual produto vendeu mais este mês?",
@@ -222,7 +223,12 @@ function calculateMonthlyGoal(months, target = monthlyRevenueGoal) {
   };
 }
 
-function createAnswer(question, productData = initialProducts, monthData = monthlyDemo) {
+function readStoredMonthlyGoal() {
+  const storedGoal = Number(window.localStorage.getItem(monthlyGoalStorageKey));
+  return storedGoal > 0 ? storedGoal : monthlyRevenueGoal;
+}
+
+function createAnswer(question, productData = initialProducts, monthData = monthlyDemo, goalTarget = monthlyRevenueGoal) {
   const normalized = question.toLocaleLowerCase("pt-BR");
   const bestProduct = [...productData].sort((a, b) => b.units - a.units)[0];
   const worstProduct = [...productData].sort((a, b) => a.units - b.units)[0];
@@ -238,7 +244,7 @@ function createAnswer(question, productData = initialProducts, monthData = month
   const productShare = totalRevenue ? Math.round((bestProduct.revenue / totalRevenue) * 100) : 0;
   const forecast = calculateMonthlyForecast(monthData);
   const insight = calculateMonthlyInsight(monthData);
-  const goal = calculateMonthlyGoal(monthData);
+  const goal = calculateMonthlyGoal(monthData, goalTarget);
 
   if (normalized.includes("meta")) {
     return {
@@ -508,8 +514,23 @@ function SourcesView({ fileName, apiStatus, salesApiSynced, productCount, syncin
   );
 }
 
-function MonthlyTrend({ data, forecast, insight, goal }) {
+function MonthlyTrend({ data, forecast, insight, goal, onGoalChange }) {
   const [metric, setMetric] = useState("revenue");
+  const [editingGoal, setEditingGoal] = useState(false);
+  const [goalDraft, setGoalDraft] = useState("");
+
+  function startGoalEditing() {
+    setGoalDraft(String(goal?.target || monthlyRevenueGoal));
+    setEditingGoal(true);
+  }
+
+  function saveGoal(event) {
+    event.preventDefault();
+    const nextGoal = Number(goalDraft);
+    if (nextGoal <= 0) return;
+    onGoalChange(nextGoal);
+    setEditingGoal(false);
+  }
 
   if (!data.length) {
     return (
@@ -595,12 +616,23 @@ function MonthlyTrend({ data, forecast, insight, goal }) {
             <div className={`goal-progress ${goal.achieved ? "achieved" : ""}`}>
               <span className="forecast-icon"><CircleDollarSign size={18} /></span>
               <div className="goal-copy">
-                <span>Meta do mês</span>
+                <div className="goal-heading">
+                  <span>Meta do mês</span>
+                  {!editingGoal && <button type="button" onClick={startGoalEditing}>Alterar</button>}
+                </div>
                 <strong>{goal.progress_percent}% de {formatMoney(goal.target)}</strong>
                 <div className="goal-track" role="progressbar" aria-label="Progresso da meta mensal" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.min(goal.progress_percent, 100)}>
                   <i style={{ width: `${Math.min(Math.max(goal.progress_percent, 2), 100)}%` }} />
                 </div>
                 <small>{goal.achieved ? "Meta atingida" : `Faltam ${formatMoney(goal.remaining)}`}</small>
+                {editingGoal && (
+                  <form className="goal-form" onSubmit={saveGoal}>
+                    <span>R$</span>
+                    <input type="number" min="1" step="1000" value={goalDraft} onChange={(event) => setGoalDraft(event.target.value)} aria-label="Nova meta mensal" autoFocus />
+                    <button type="submit">Salvar</button>
+                    <button type="button" className="goal-cancel" onClick={() => setEditingGoal(false)}>Cancelar</button>
+                  </form>
+                )}
               </div>
             </div>
           )}
@@ -618,7 +650,7 @@ function MonthlyTrend({ data, forecast, insight, goal }) {
   );
 }
 
-function ReportsView({ products, summary, monthlyData, monthlyForecast, monthlyInsight, monthlyGoal, fileName, periodLabel, pythonReport, onDownload, onBack }) {
+function ReportsView({ products, summary, monthlyData, monthlyForecast, monthlyInsight, monthlyGoal, onGoalChange, fileName, periodLabel, pythonReport, onDownload, onBack }) {
   const categories = useMemo(() => {
     const grouped = products.reduce((result, product) => {
       const current = result[product.category] || { name: product.category, units: 0, revenue: 0 };
@@ -655,7 +687,7 @@ function ReportsView({ products, summary, monthlyData, monthlyForecast, monthlyI
         <div><span>Produto líder</span><strong>{bestProduct.name}</strong><small>{formatMoney(bestProduct.revenue)} em receita</small></div>
       </section>
 
-      <MonthlyTrend data={monthlyData} forecast={monthlyForecast} insight={monthlyInsight} goal={monthlyGoal} />
+      <MonthlyTrend data={monthlyData} forecast={monthlyForecast} insight={monthlyInsight} goal={monthlyGoal} onGoalChange={onGoalChange} />
 
       <section className="report-layout">
         <article className="report-panel category-report">
@@ -785,7 +817,8 @@ function App() {
   const [monthlyData, setMonthlyData] = useState(monthlyDemo);
   const [monthlyForecast, setMonthlyForecast] = useState(() => calculateMonthlyForecast(monthlyDemo));
   const [monthlyInsight, setMonthlyInsight] = useState(() => calculateMonthlyInsight(monthlyDemo));
-  const [monthlyGoal, setMonthlyGoal] = useState(() => calculateMonthlyGoal(monthlyDemo));
+  const [monthlyGoalTarget, setMonthlyGoalTarget] = useState(readStoredMonthlyGoal);
+  const monthlyGoal = useMemo(() => calculateMonthlyGoal(monthlyData, monthlyGoalTarget), [monthlyData, monthlyGoalTarget]);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState(() => createAnswer("produto", initialProducts));
   const [loading, setLoading] = useState(false);
@@ -829,6 +862,10 @@ function App() {
   }, [products]);
 
   useEffect(() => {
+    window.localStorage.setItem(monthlyGoalStorageKey, String(monthlyGoalTarget));
+  }, [monthlyGoalTarget]);
+
+  useEffect(() => {
     if (!apiUrl) return;
     fetch(`${apiUrl}/api/health`)
       .then(async (response) => {
@@ -868,7 +905,7 @@ function App() {
 
   useEffect(() => {
     if (apiStatus !== "online") return;
-    fetch(`${apiUrl}/api/reports/monthly`)
+    fetch(`${apiUrl}/api/reports/monthly?goal=${monthlyGoalTarget}`)
       .then((response) => {
         if (!response.ok) throw new Error("Histórico mensal indisponível");
         return response.json();
@@ -877,15 +914,13 @@ function App() {
         setMonthlyData(result.months || []);
         setMonthlyForecast(result.forecast || null);
         setMonthlyInsight(result.insight || null);
-        setMonthlyGoal(result.goal || calculateMonthlyGoal(result.months || []));
       })
       .catch(() => {
         setMonthlyData([]);
         setMonthlyForecast(null);
         setMonthlyInsight(null);
-        setMonthlyGoal(null);
       });
-  }, [apiStatus, fileName]);
+  }, [apiStatus, fileName, monthlyGoalTarget]);
 
   async function requestAnswer(nextQuestion) {
     try {
@@ -893,16 +928,16 @@ function App() {
         const response = await fetch(`${apiUrl}/api/ask`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ question: nextQuestion, period }),
+          body: JSON.stringify({ question: nextQuestion, period, goal: monthlyGoalTarget }),
         });
         if (!response.ok) throw new Error("A consulta SQL falhou.");
         const result = await response.json();
         return result.answer;
       }
       await new Promise((resolve) => window.setTimeout(resolve, 650));
-      return createAnswer(nextQuestion, products, monthlyData);
+      return createAnswer(nextQuestion, products, monthlyData, monthlyGoalTarget);
     } catch {
-      return createAnswer(nextQuestion, products, monthlyData);
+      return createAnswer(nextQuestion, products, monthlyData, monthlyGoalTarget);
     }
   }
 
@@ -970,7 +1005,6 @@ function App() {
         setMonthlyData(months);
         setMonthlyForecast(calculateMonthlyForecast(months));
         setMonthlyInsight(calculateMonthlyInsight(months));
-        setMonthlyGoal(calculateMonthlyGoal(months));
       }
       setAnswer(createAnswer("produto", dashboardProducts));
       setNoticeType("success");
@@ -1016,7 +1050,6 @@ function App() {
         setMonthlyData([]);
         setMonthlyForecast(null);
         setMonthlyInsight(null);
-        setMonthlyGoal(null);
       }
       setAnswer({
         ...createAnswer("produto", syncedProducts),
@@ -1169,6 +1202,7 @@ function App() {
               monthlyForecast={monthlyForecast}
               monthlyInsight={monthlyInsight}
               monthlyGoal={monthlyGoal}
+              onGoalChange={setMonthlyGoalTarget}
               fileName={fileName}
               periodLabel={periodLabel}
               pythonReport={pythonReport}

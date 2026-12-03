@@ -199,14 +199,23 @@ button { cursor: pointer; }
 .goal-progress.achieved { color: #17684f; background: linear-gradient(90deg, #edf9f4, #f6fcf9); border-color: #cceee1; }
 .goal-progress.achieved .forecast-icon { background: #1aa174; }
 .goal-copy { min-width: 0; flex: 1; }
-.goal-copy > span, .goal-copy > strong, .goal-copy > small { display: block; }
-.goal-copy > span { color: #6f8191; font-size: 12px; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; }
+.goal-copy > strong, .goal-copy > small { display: block; }
+.goal-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.goal-heading > span { color: #6f8191; font-size: 12px; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; }
+.goal-heading button { padding: 3px 7px; color: #2f70b8; background: #fff; border: 1px solid #c9e1f1; border-radius: 6px; font-size: 12px; font-weight: 750; cursor: pointer; }
+.goal-heading button:focus-visible { outline: 3px solid rgba(47,128,237,.2); outline-offset: 2px; }
 .goal-copy > strong { margin-top: 2px; overflow: hidden; color: #225f88; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
 .goal-progress.achieved .goal-copy > strong { color: #17684f; }
 .goal-copy > small { margin-top: 5px; color: #718296; font-size: 12px; }
 .goal-track { height: 6px; margin-top: 8px; overflow: hidden; background: rgba(47,128,237,.14); border-radius: 20px; }
 .goal-track i { display: block; height: 100%; background: linear-gradient(90deg, #2f80ed, #67b8e8); border-radius: inherit; }
 .goal-progress.achieved .goal-track i { background: #1aa174; }
+.goal-form { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.goal-form > span { color: #65778c; font-size: 13px; font-weight: 750; }
+.goal-form input { min-width: 80px; flex: 1 1 90px; padding: 7px 8px; color: #2f4257; background: #fff; border: 1px solid #bcd9ec; border-radius: 7px; font: inherit; font-size: 14px; }
+.goal-form button { padding: 7px 9px; color: #fff; background: #2f80ed; border: 1px solid #2f80ed; border-radius: 7px; font-size: 13px; font-weight: 750; cursor: pointer; }
+.goal-form button.goal-cancel { color: #65778c; background: #fff; border-color: #d4e0e8; }
+.goal-form input:focus, .goal-form button:focus-visible { outline: 3px solid rgba(47,128,237,.2); outline-offset: 2px; }
 .monthly-footer { display: flex; align-items: center; justify-content: space-between; padding: 13px 21px; color: #8991a2; border-top: 1px solid #eef0f4; font-size: 12px; }
 .monthly-footer span { display: flex; align-items: center; gap: 7px; }
 .monthly-footer i { width: 8px; height: 8px; background: #6c5ce7; border-radius: 3px; }

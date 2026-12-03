@@ -443,6 +443,13 @@ def calcular_meta_mensal(meses, meta=META_RECEITA_MENSAL):
     if not meses:
         return None
 
+    try:
+        meta = float(meta)
+    except (TypeError, ValueError):
+        meta = META_RECEITA_MENSAL
+    if meta <= 0:
+        meta = META_RECEITA_MENSAL
+
     receita_atual = meses[-1]["revenue"]
     restante = max(meta - receita_atual, 0)
     return {
@@ -474,7 +481,7 @@ def report_monthly():
         "months": meses,
         "forecast": calcular_previsao_mensal(meses),
         "insight": detectar_variacao_mensal(meses),
-        "goal": calcular_meta_mensal(meses),
+        "goal": calcular_meta_mensal(meses, request.args.get("goal")),
         "history_available": True,
         "year": date.today().year,
     })
@@ -621,7 +628,7 @@ def ask():
 
     previsao = calcular_previsao_mensal(meses)
     tendencia = detectar_variacao_mensal(meses)
-    meta = calcular_meta_mensal(meses)
+    meta = calcular_meta_mensal(meses, question.get("goal"))
 
     if not melhor:
         return jsonify({
