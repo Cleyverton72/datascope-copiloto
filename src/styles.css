@@ -243,6 +243,14 @@ button { cursor: pointer; }
 .regional-trend.down strong { color: #bd4961; }
 .regional-trend.stable strong { color: #657187; }
 .regional-trend small { margin-top: 4px; color: #8d96a6; font-size: 12px; }
+.regional-comparison { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin: 0 21px 22px; padding: 17px 18px; color: #fff; background: linear-gradient(120deg, #1b2640, #29385e); border-radius: 12px; }
+.regional-comparison > div { min-width: 0; }
+.regional-comparison span, .regional-comparison strong, .regional-comparison small { display: block; }
+.regional-comparison span { color: #b9c5de; font-size: 14px; }
+.regional-comparison strong { margin-top: 5px; font-size: 18px; }
+.regional-comparison small { margin-top: 5px; color: #98a7c5; font-size: 12px; }
+.regional-comparison-values { text-align: right; }
+.regional-comparison-values strong { color: #8ee2c2; }
 .report-insight { padding: 23px; color: #fff; background: radial-gradient(circle at 85% 5%, rgba(154,139,255,.35), transparent 32%), linear-gradient(145deg, #151f38, #202b49); border: 0; }
 .report-insight-icon { display: grid; place-items: center; width: 45px; height: 45px; color: #d4ceff; background: rgba(255,255,255,.09); border-radius: 12px; }
 .report-insight .source-type { display: block; color: #a99cf8; }
@@ -488,6 +496,8 @@ button { cursor: pointer; }
   .chat-suggestions > div { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 3px; }
   .chat-suggestions button { flex: 0 0 auto; }
   .bar-row { grid-template-columns: 95px 1fr 28px; gap: 8px; }
+  .regional-comparison { align-items: flex-start; flex-direction: column; gap: 14px; }
+  .regional-comparison-values { text-align: left; }
   .chart-note small { display: none; }
   .insight-head { grid-template-columns: 36px 1fr; }
   .verified { display: none !important; }

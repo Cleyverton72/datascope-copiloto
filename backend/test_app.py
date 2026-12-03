@@ -177,6 +177,17 @@ class HistoricoVendasTest(unittest.TestCase):
         self.assertEqual(conteudo["region"], "Sul")
         self.assertIn("Sul", conteudo["answer"]["body"])
 
+    def test_copiloto_compara_duas_regioes(self):
+        conteudo = self.client.post(
+            "/api/ask",
+            json={"question": "Compare Sudeste e Sul", "period": "month"},
+        ).get_json()
+
+        self.assertEqual(conteudo["answer"]["eyebrow"], "Comparação regional calculada em Python")
+        self.assertIn("Sudeste", conteudo["answer"]["title"])
+        self.assertIn("Sul", conteudo["answer"]["body"])
+        self.assertGreater(conteudo["region_comparison"]["difference"], 0)
+
     def test_csv_sem_data_mantem_todos_os_dados(self):
         csv = "produto;categoria;unidades;receita\nFone;Áudio;10;1000\n"
         self.client.post(

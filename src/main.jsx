@@ -108,6 +108,7 @@ const queryExamples = [
   "Qual região vendeu mais?",
   "Qual região cresceu mais?",
   "Qual produto lidera no Sudeste?",
+  "Compare Sudeste e Sul",
 ];
 
 const chatSuggestions = [
@@ -122,6 +123,7 @@ const chatSuggestions = [
   "Qual região vendeu mais?",
   "Qual região cresceu mais?",
   "Qual produto lidera no Sudeste?",
+  "Compare Sudeste e Sul",
 ];
 
 const apiUrl = import.meta.env.DEV ? "http://localhost:5000" : "";
@@ -222,20 +224,36 @@ function groupProductsByRegion(products) {
   return [...grouped.values()].sort((a, b) => b.revenue - a.revenue);
 }
 
-function findRegionInQuestion(question, products) {
+function findRegionsInQuestion(question, products) {
   const normalize = (value) => value
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLocaleLowerCase("pt-BR");
   const normalizedQuestion = normalize(question);
   const regions = [...new Set(products.map((product) => product.region).filter(Boolean))];
-  return regions.find((region) => normalizedQuestion.includes(normalize(region))) || null;
+  return regions.filter((region) => normalizedQuestion.includes(normalize(region)));
+}
+
+function findRegionInQuestion(question, products) {
+  return findRegionsInQuestion(question, products)[0] || null;
 }
 
 function filterProductsByRegion(products, region) {
   return !region || region === "all"
     ? products
     : products.filter((product) => product.region === region);
+}
+
+function buildRegionalComparison(regions = []) {
+  if (regions.length < 2) return null;
+  const [leader, other] = [...regions].sort((a, b) => b.revenue - a.revenue);
+  const difference = leader.revenue - other.revenue;
+  return {
+    leader,
+    other,
+    difference,
+    differencePercent: other.revenue ? Math.round((difference / other.revenue) * 100) : (difference ? 100 : 0),
+  };
 }
 
 function filterRowsByPeriod(rows, period) {
@@ -367,6 +385,17 @@ function createAnswer(question, productData = initialProducts, monthData = month
   const topRegionGrowth = regionTrends[0];
   const productRegions = [...new Set(productData.map((product) => product.region).filter(Boolean))];
   const scopedRegion = productRegions.length === 1 ? productRegions[0] : null;
+  const regionalComparison = buildRegionalComparison(regionData);
+  const wantsRegionalComparison = ["compare", "comparar", "comparação", "versus"].some((word) => normalized.includes(word));
+
+  if (wantsRegionalComparison && regionalComparison) {
+    return {
+      eyebrow: "Comparação regional",
+      title: `${regionalComparison.leader.name} lidera a comparação`,
+      body: `${regionalComparison.leader.name} gerou ${formatMoney(regionalComparison.leader.revenue)}, contra ${formatMoney(regionalComparison.other.revenue)} de ${regionalComparison.other.name}. A diferença foi de ${formatMoney(regionalComparison.difference)}.`,
+      highlight: `${regionalComparison.differencePercent}% a mais`,
+    };
+  }
 
   if (normalized.includes("por dia") || normalized.includes("diário") || normalized.includes("diario")) {
     return {
@@ -821,6 +850,7 @@ function ReportsView({ products, regions, regionTrends, summary, monthlyData, mo
   }, [products]);
 
   const bestProduct = [...products].sort((a, b) => b.revenue - a.revenue)[0];
+  const regionalComparison = buildRegionalComparison(regions);
 
   return (
     <div className="reports-page">
@@ -879,6 +909,20 @@ function ReportsView({ products, regions, regionTrends, summary, monthlyData, mo
             </div>
           ))}
         </div>
+        {regionalComparison && (
+          <div className="regional-comparison" aria-label="Comparação das duas regiões com maior receita">
+            <div>
+              <span>Comparador regional</span>
+              <strong>{regionalComparison.leader.name} × {regionalComparison.other.name}</strong>
+              <small>As duas maiores receitas do período</small>
+            </div>
+            <div className="regional-comparison-values">
+              <span>{formatMoney(regionalComparison.leader.revenue)} × {formatMoney(regionalComparison.other.revenue)}</span>
+              <strong>{regionalComparison.differencePercent}% a mais</strong>
+              <small>Diferença de {formatMoney(regionalComparison.difference)}</small>
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="report-panel product-table-panel">
@@ -1111,15 +1155,25 @@ function App() {
   }, [apiStatus, fileName, monthlyGoalTarget]);
 
   async function requestAnswer(nextQuestion) {
+    const questionRegions = findRegionsInQuestion(nextQuestion, products);
+    const wantsComparison = questionRegions.length >= 2 && ["compare", "comparar", "comparação", "versus"].some(
+      (word) => nextQuestion.toLocaleLowerCase("pt-BR").includes(word),
+    );
     const questionRegion = findRegionInQuestion(nextQuestion, products);
-    const activeRegion = questionRegion || (regionFilter !== "all" ? regionFilter : null);
-    const scopedProducts = filterProductsByRegion(products, activeRegion);
-    const scopedRegions = activeRegion
-      ? regionData.filter((region) => region.name === activeRegion)
-      : regionData;
-    const scopedTrends = activeRegion
-      ? regionTrends.filter((item) => item.region === activeRegion)
-      : regionTrends;
+    const activeRegion = wantsComparison ? null : questionRegion || (regionFilter !== "all" ? regionFilter : null);
+    const scopedProducts = wantsComparison
+      ? products.filter((product) => questionRegions.includes(product.region))
+      : filterProductsByRegion(products, activeRegion);
+    const scopedRegions = wantsComparison
+      ? regionData.filter((region) => questionRegions.includes(region.name))
+      : activeRegion
+        ? regionData.filter((region) => region.name === activeRegion)
+        : regionData;
+    const scopedTrends = wantsComparison
+      ? regionTrends.filter((item) => questionRegions.includes(item.region))
+      : activeRegion
+        ? regionTrends.filter((item) => item.region === activeRegion)
+        : regionTrends;
     try {
       if (apiStatus === "online") {
         const response = await fetch(`${apiUrl}/api/ask`, {

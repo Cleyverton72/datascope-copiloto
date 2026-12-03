@@ -198,14 +198,24 @@ def filtro_periodo(conexao, periodo):
     )
 
 
-def encontrar_regiao_consultada(conexao, texto, regiao_solicitada=None):
-    """Encontra uma região enviada pelo filtro ou escrita na pergunta."""
-    regioes = [
+def listar_nomes_regioes(conexao):
+    """Lista os nomes das regiões disponíveis no banco."""
+    return [
         linha["regiao"]
         for linha in conexao.execute(
             "SELECT DISTINCT COALESCE(NULLIF(regiao, ''), 'Não informada') AS regiao FROM vendas"
         ).fetchall()
     ]
+
+
+def encontrar_regioes_mencionadas(conexao, texto):
+    """Encontra todas as regiões escritas em uma pergunta."""
+    return [regiao for regiao in listar_nomes_regioes(conexao) if normalizar(regiao) in texto]
+
+
+def encontrar_regiao_consultada(conexao, texto, regiao_solicitada=None):
+    """Encontra uma região enviada pelo filtro ou escrita na pergunta."""
+    regioes = listar_nomes_regioes(conexao)
     solicitada = normalizar(regiao_solicitada)
     if solicitada and solicitada != "all":
         return next((regiao for regiao in regioes if normalizar(regiao) == solicitada), None)
@@ -218,6 +228,37 @@ def aplicar_filtro_regiao(onde, valores, regiao):
         return onde, valores
     conector = " AND" if onde else " WHERE"
     return f"{onde}{conector} COALESCE(NULLIF(regiao, ''), 'Não informada') = ?", [*valores, regiao]
+
+
+def comparar_regioes(conexao, onde, valores, regioes):
+    """Compara a receita de duas regiões dentro do período escolhido."""
+    if len(regioes) < 2:
+        return None
+    escolhidas = regioes[:2]
+    conector = " AND" if onde else " WHERE"
+    linhas = conexao.execute(
+        f"""
+        SELECT COALESCE(NULLIF(regiao, ''), 'Não informada') AS regiao,
+               SUM(unidades) AS unidades,
+               SUM(receita) AS receita
+        FROM vendas{onde}{conector} COALESCE(NULLIF(regiao, ''), 'Não informada') IN (?, ?)
+        GROUP BY COALESCE(NULLIF(regiao, ''), 'Não informada')
+        """,
+        [*valores, *escolhidas],
+    ).fetchall()
+    resultados = {linha["regiao"]: dict(linha) for linha in linhas}
+    itens = [resultados[regiao] for regiao in escolhidas if regiao in resultados]
+    if len(itens) < 2:
+        return None
+    lider, outra = sorted(itens, key=lambda item: item["receita"], reverse=True)
+    diferenca = lider["receita"] - outra["receita"]
+    percentual = round((diferenca / outra["receita"]) * 100) if outra["receita"] else (100 if diferenca else 0)
+    return {
+        "leader": lider,
+        "other": outra,
+        "difference": diferenca,
+        "difference_percent": percentual,
+    }
 
 
 def listar_produtos(periodo="all"):
@@ -715,7 +756,12 @@ def ask():
 
     with conectar() as conexao:
         onde, valores, periodo, possui_historico = filtro_periodo(conexao, question.get("period", "all"))
-        regiao_consultada = encontrar_regiao_consultada(conexao, text, question.get("region"))
+        regioes_mencionadas = encontrar_regioes_mencionadas(conexao, text)
+        comparar_regional = len(regioes_mencionadas) >= 2 and any(
+            palavra in text for palavra in ("compare", "comparar", "comparacao", "versus")
+        )
+        comparacao_regional = comparar_regioes(conexao, onde, valores, regioes_mencionadas) if comparar_regional else None
+        regiao_consultada = None if comparar_regional else encontrar_regiao_consultada(conexao, text, question.get("region"))
         onde, valores = aplicar_filtro_regiao(onde, valores, regiao_consultada)
         total = conexao.execute(
             f"""
@@ -786,7 +832,16 @@ def ask():
             "period": periodo,
         })
 
-    if "regiao" in text and any(palavra in text for palavra in ("cresceu", "crescimento", "alta", "subiu")):
+    if comparacao_regional:
+        lider = comparacao_regional["leader"]
+        outra = comparacao_regional["other"]
+        answer = {
+            "eyebrow": "Comparação regional calculada em Python",
+            "title": f"{lider['regiao']} lidera a comparação",
+            "body": f"{lider['regiao']} gerou {moeda(lider['receita'])}, contra {moeda(outra['receita'])} de {outra['regiao']}. A diferença foi de {moeda(comparacao_regional['difference'])}.",
+            "highlight": f"{comparacao_regional['difference_percent']}% a mais",
+        }
+    elif "regiao" in text and any(palavra in text for palavra in ("cresceu", "crescimento", "alta", "subiu")):
         destaque = tendencias_regioes[0] if tendencias_regioes else None
         answer = {
             "eyebrow": "Crescimento regional calculado em Python",
@@ -881,6 +936,7 @@ def ask():
         "history_available": possui_historico,
         "period": periodo,
         "region": regiao_consultada,
+        "region_comparison": comparacao_regional,
     })
 
 
