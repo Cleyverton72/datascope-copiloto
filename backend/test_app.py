@@ -158,6 +158,25 @@ class HistoricoVendasTest(unittest.TestCase):
         self.assertIn("crescimento", conteudo["answer"]["title"])
         self.assertIn("%", conteudo["answer"]["highlight"])
 
+    def test_copiloto_encontra_regiao_escrita_na_pergunta(self):
+        conteudo = self.client.post(
+            "/api/ask",
+            json={"question": "Qual produto lidera no Sudeste?", "period": "month"},
+        ).get_json()
+
+        self.assertEqual(conteudo["region"], "Sudeste")
+        self.assertEqual(conteudo["answer"]["eyebrow"], "Consulta SQL filtrada por região")
+        self.assertIn("Sudeste", conteudo["answer"]["body"])
+
+    def test_copiloto_aceita_regiao_enviada_pelo_react(self):
+        conteudo = self.client.post(
+            "/api/ask",
+            json={"question": "Qual produto vendeu mais?", "period": "month", "region": "Sul"},
+        ).get_json()
+
+        self.assertEqual(conteudo["region"], "Sul")
+        self.assertIn("Sul", conteudo["answer"]["body"])
+
     def test_csv_sem_data_mantem_todos_os_dados(self):
         csv = "produto;categoria;unidades;receita\nFone;Áudio;10;1000\n"
         self.client.post(

@@ -107,6 +107,7 @@ const queryExamples = [
   "Quanto preciso vender por dia?",
   "Qual região vendeu mais?",
   "Qual região cresceu mais?",
+  "Qual produto lidera no Sudeste?",
 ];
 
 const chatSuggestions = [
@@ -120,6 +121,7 @@ const chatSuggestions = [
   "Quanto preciso vender por dia?",
   "Qual região vendeu mais?",
   "Qual região cresceu mais?",
+  "Qual produto lidera no Sudeste?",
 ];
 
 const apiUrl = import.meta.env.DEV ? "http://localhost:5000" : "";
@@ -218,6 +220,22 @@ function groupProductsByRegion(products) {
     grouped.set(name, previous);
   });
   return [...grouped.values()].sort((a, b) => b.revenue - a.revenue);
+}
+
+function findRegionInQuestion(question, products) {
+  const normalize = (value) => value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("pt-BR");
+  const normalizedQuestion = normalize(question);
+  const regions = [...new Set(products.map((product) => product.region).filter(Boolean))];
+  return regions.find((region) => normalizedQuestion.includes(normalize(region))) || null;
+}
+
+function filterProductsByRegion(products, region) {
+  return !region || region === "all"
+    ? products
+    : products.filter((product) => product.region === region);
 }
 
 function filterRowsByPeriod(rows, period) {
@@ -347,6 +365,8 @@ function createAnswer(question, productData = initialProducts, monthData = month
   const insight = calculateMonthlyInsight(monthData);
   const goal = calculateMonthlyGoal(monthData, goalTarget);
   const topRegionGrowth = regionTrends[0];
+  const productRegions = [...new Set(productData.map((product) => product.region).filter(Boolean))];
+  const scopedRegion = productRegions.length === 1 ? productRegions[0] : null;
 
   if (normalized.includes("por dia") || normalized.includes("diário") || normalized.includes("diario")) {
     return {
@@ -447,9 +467,9 @@ function createAnswer(question, productData = initialProducts, monthData = month
   }
 
   return {
-    eyebrow: "Produto com melhor desempenho",
+    eyebrow: scopedRegion ? "Análise filtrada por região" : "Produto com melhor desempenho",
     title: `${bestProduct.name} foi o campeão de vendas`,
-    body: `Foram ${formatNumber(bestProduct.units)} unidades vendidas${bestProduct.revenue ? ` e ${formatMoney(bestProduct.revenue)} em receita` : ""}. ${totalRevenue ? `Isso representa ${productShare}% da receita analisada.` : ""}`,
+    body: `Foram ${formatNumber(bestProduct.units)} unidades vendidas${bestProduct.revenue ? ` e ${formatMoney(bestProduct.revenue)} em receita` : ""}${scopedRegion ? ` na região ${scopedRegion}` : ""}. ${totalRevenue ? `Isso representa ${productShare}% da receita analisada.` : ""}`,
     highlight: `${formatNumber(bestProduct.units)} unidades`,
   };
 }
@@ -958,6 +978,8 @@ function App() {
   const [products, setProducts] = useState(initialProducts);
   const [regionData, setRegionData] = useState(() => groupProductsByRegion(initialProducts));
   const [regionTrends, setRegionTrends] = useState(regionalTrendsDemo);
+  const [regionFilter, setRegionFilter] = useState("all");
+  const [regionMenuOpen, setRegionMenuOpen] = useState(false);
   const [period, setPeriod] = useState("month");
   const [periodMenuOpen, setPeriodMenuOpen] = useState(false);
   const [historyAvailable, setHistoryAvailable] = useState(true);
@@ -997,17 +1019,30 @@ function App() {
     ? "Todos os dados"
     : periodOptions.find((option) => option.key === period)?.label || "Este mês";
 
-  const maxUnits = useMemo(() => Math.max(...products.map((item) => item.units)), [products]);
+  const availableRegions = useMemo(() => regionData.map((region) => region.name), [regionData]);
+  const visibleProducts = useMemo(() => filterProductsByRegion(products, regionFilter), [products, regionFilter]);
+  const visibleRegions = useMemo(
+    () => regionFilter === "all" ? regionData : regionData.filter((region) => region.name === regionFilter),
+    [regionData, regionFilter],
+  );
+  const visibleRegionTrends = useMemo(
+    () => regionFilter === "all" ? regionTrends : regionTrends.filter((item) => item.region === regionFilter),
+    [regionTrends, regionFilter],
+  );
+  const regionLabel = regionFilter === "all" ? "Todas as regiões" : regionFilter;
+  const scopeLabel = regionFilter === "all" ? periodLabel : `${periodLabel} · ${regionFilter}`;
+
+  const maxUnits = useMemo(() => Math.max(...visibleProducts.map((item) => item.units), 1), [visibleProducts]);
   const summary = useMemo(() => {
-    const revenue = products.reduce((sum, product) => sum + product.revenue, 0);
-    const units = products.reduce((sum, product) => sum + product.units, 0);
+    const revenue = visibleProducts.reduce((sum, product) => sum + product.revenue, 0);
+    const units = visibleProducts.reduce((sum, product) => sum + product.units, 0);
     return {
       revenue,
       units,
-      products: products.length,
+      products: visibleProducts.length,
       average: units ? revenue / units : 0,
     };
-  }, [products]);
+  }, [visibleProducts]);
 
   useEffect(() => {
     window.localStorage.setItem(monthlyGoalStorageKey, String(monthlyGoalTarget));
@@ -1076,21 +1111,30 @@ function App() {
   }, [apiStatus, fileName, monthlyGoalTarget]);
 
   async function requestAnswer(nextQuestion) {
+    const questionRegion = findRegionInQuestion(nextQuestion, products);
+    const activeRegion = questionRegion || (regionFilter !== "all" ? regionFilter : null);
+    const scopedProducts = filterProductsByRegion(products, activeRegion);
+    const scopedRegions = activeRegion
+      ? regionData.filter((region) => region.name === activeRegion)
+      : regionData;
+    const scopedTrends = activeRegion
+      ? regionTrends.filter((item) => item.region === activeRegion)
+      : regionTrends;
     try {
       if (apiStatus === "online") {
         const response = await fetch(`${apiUrl}/api/ask`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ question: nextQuestion, period, goal: monthlyGoalTarget }),
+          body: JSON.stringify({ question: nextQuestion, period, goal: monthlyGoalTarget, region: activeRegion }),
         });
         if (!response.ok) throw new Error("A consulta SQL falhou.");
         const result = await response.json();
         return result.answer;
       }
       await new Promise((resolve) => window.setTimeout(resolve, 650));
-      return createAnswer(nextQuestion, products, monthlyData, monthlyGoalTarget, regionData, regionTrends);
+      return createAnswer(nextQuestion, scopedProducts, monthlyData, monthlyGoalTarget, scopedRegions, scopedTrends);
     } catch {
-      return createAnswer(nextQuestion, products, monthlyData, monthlyGoalTarget, regionData, regionTrends);
+      return createAnswer(nextQuestion, scopedProducts, monthlyData, monthlyGoalTarget, scopedRegions, scopedTrends);
     }
   }
 
@@ -1156,6 +1200,7 @@ function App() {
       setProducts(dashboardProducts);
       setRegionData(dashboardRegions);
       setRegionTrends(dashboardRegionTrends);
+      setRegionFilter("all");
       setFileName(file.name);
       setSalesApiSynced(false);
       setHistoryAvailable(nextHistoryAvailable);
@@ -1210,6 +1255,7 @@ function App() {
       setProducts(syncedProducts);
       setRegionData(syncedRegions);
       setRegionTrends(syncedRegionTrends);
+      setRegionFilter("all");
       setFileName(sourceLabel);
       setSalesApiSynced(true);
       setHistoryAvailable(nextHistoryAvailable);
@@ -1239,6 +1285,7 @@ function App() {
     setActiveView(view);
     setMenuOpen(false);
     setPeriodMenuOpen(false);
+    setRegionMenuOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -1284,9 +1331,19 @@ function App() {
     }
   }
 
+  function selectRegion(nextRegion) {
+    const nextProducts = filterProductsByRegion(products, nextRegion);
+    setRegionFilter(nextRegion);
+    setRegionMenuOpen(false);
+    setAnswer(createAnswer("produto", nextProducts, monthlyData, monthlyGoalTarget));
+    setNoticeType("success");
+    setNotice(`Filtro de região atualizado para: ${nextRegion === "all" ? "Todas as regiões" : nextRegion}.`);
+    window.setTimeout(() => setNotice(""), 3500);
+  }
+
   function downloadReport() {
     const header = ["produto", "categoria", "unidades", "receita"];
-    const rows = products.map((product) => [product.name, product.category, product.units, product.revenue]);
+    const rows = visibleProducts.map((product) => [product.name, product.category, product.units, product.revenue]);
     const csv = [header, ...rows]
       .map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(","))
       .join("\n");
@@ -1322,9 +1379,13 @@ function App() {
             <div className="period-control">
               <button
                 className="period-button"
-                onClick={() => setPeriodMenuOpen((open) => !open)}
+                onClick={() => {
+                  setPeriodMenuOpen((open) => !open);
+                  setRegionMenuOpen(false);
+                }}
                 aria-expanded={periodMenuOpen}
                 aria-haspopup="menu"
+                aria-label={`Filtrar por período: ${periodLabel}`}
               >
                 <Clock3 size={16} /> <span>{periodLabel}</span> <ChevronDown className="period-chevron" size={15} />
               </button>
@@ -1347,6 +1408,37 @@ function App() {
                 </div>
               )}
             </div>
+            <div className="region-control">
+              <button
+                className="region-button"
+                onClick={() => {
+                  setRegionMenuOpen((open) => !open);
+                  setPeriodMenuOpen(false);
+                }}
+                aria-expanded={regionMenuOpen}
+                aria-haspopup="menu"
+                aria-label={`Filtrar por região: ${regionLabel}`}
+              >
+                <Users size={16} /> <span>{regionLabel}</span> <ChevronDown className="region-chevron" size={15} />
+              </button>
+              {regionMenuOpen && (
+                <div className="period-menu region-menu" role="menu" aria-label="Escolher região">
+                  <strong>Região dos dados</strong>
+                  {["all", ...availableRegions].map((region) => (
+                    <button
+                      key={region}
+                      className={regionFilter === region ? "active" : ""}
+                      onClick={() => selectRegion(region)}
+                      role="menuitem"
+                    >
+                      <span>{region === "all" ? "Todas as regiões" : region}</span>
+                      {regionFilter === region && <Check size={16} />}
+                    </button>
+                  ))}
+                  <small>O filtro atualiza indicadores, gráficos, relatórios e perguntas.</small>
+                </div>
+              )}
+            </div>
             <button className="sync-button" onClick={syncSalesApi} disabled={syncing}>
               <Plug size={17} /> {syncing ? "Sincronizando..." : "Sincronizar API"}
             </button>
@@ -1363,7 +1455,7 @@ function App() {
               fileName={fileName}
               apiStatus={apiStatus}
               salesApiSynced={salesApiSynced}
-              productCount={summary.products}
+              productCount={products.length}
               syncing={syncing}
               onFile={handleFile}
               onSync={syncSalesApi}
@@ -1373,9 +1465,9 @@ function App() {
         ) : activeView === "reports" ? (
           <div className="page-wrap reports-wrap">
             <ReportsView
-              products={products}
-              regions={regionData}
-              regionTrends={regionTrends}
+              products={visibleProducts}
+              regions={visibleRegions}
+              regionTrends={visibleRegionTrends}
               summary={summary}
               monthlyData={monthlyData}
               monthlyForecast={monthlyForecast}
@@ -1383,7 +1475,7 @@ function App() {
               monthlyGoal={monthlyGoal}
               onGoalChange={setMonthlyGoalTarget}
               fileName={fileName}
-              periodLabel={periodLabel}
+              periodLabel={scopeLabel}
               pythonReport={pythonReport}
               onDownload={downloadReport}
               onBack={() => navigateTo("overview")}
@@ -1441,9 +1533,9 @@ function App() {
             </div>
           </section>
 
-          <section className="metrics-grid" aria-label={`Indicadores: ${periodLabel}`}>
-            <MetricCard icon={CircleDollarSign} label="Receita total" value={formatMoney(summary.revenue)} change={periodLabel.toLocaleLowerCase("pt-BR")} tone="violet" />
-            <MetricCard icon={ShoppingBag} label="Unidades vendidas" value={formatNumber(summary.units)} change={periodLabel.toLocaleLowerCase("pt-BR")} tone="blue" />
+          <section className="metrics-grid" aria-label={`Indicadores: ${scopeLabel}`}>
+            <MetricCard icon={CircleDollarSign} label="Receita total" value={formatMoney(summary.revenue)} change={scopeLabel.toLocaleLowerCase("pt-BR")} tone="violet" />
+            <MetricCard icon={ShoppingBag} label="Unidades vendidas" value={formatNumber(summary.units)} change={scopeLabel.toLocaleLowerCase("pt-BR")} tone="blue" />
             <MetricCard icon={Users} label="Produtos" value={formatNumber(summary.products)} change="no arquivo" tone="green" />
             <MetricCard icon={Package} label="Receita por unidade" value={formatMoney(summary.average)} change="média" tone="orange" />
           </section>
@@ -1455,7 +1547,7 @@ function App() {
                 <button>Ver relatório <ArrowUpRight size={16} /></button>
               </div>
               <div className="chart-area">
-                {products.map((product) => (
+                {visibleProducts.map((product) => (
                   <div className="bar-row" key={product.name}>
                     <div className="bar-label"><strong>{product.name}</strong><span>{product.category}</span></div>
                     <div className="bar-track">
@@ -1465,7 +1557,7 @@ function App() {
                   </div>
                 ))}
               </div>
-              <div className="chart-note"><span><i /> Unidades vendidas</span><small>Dados de {fileName}</small></div>
+              <div className="chart-note"><span><i /> Unidades vendidas</span><small>{regionLabel} · {fileName}</small></div>
             </article>
 
             <article className="panel insight-panel">
@@ -1487,7 +1579,7 @@ function App() {
                   </div>
                 </div>
               )}
-              <div className="insight-foot"><span>Com base em {formatNumber(summary.products)} produtos</span><button>Como chegamos nisso?</button></div>
+              <div className="insight-foot"><span>Com base em {formatNumber(summary.products)} produto{summary.products === 1 ? "" : "s"}</span><button>Como chegamos nisso?</button></div>
             </article>
           </section>
 

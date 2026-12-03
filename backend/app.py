@@ -198,6 +198,28 @@ def filtro_periodo(conexao, periodo):
     )
 
 
+def encontrar_regiao_consultada(conexao, texto, regiao_solicitada=None):
+    """Encontra uma região enviada pelo filtro ou escrita na pergunta."""
+    regioes = [
+        linha["regiao"]
+        for linha in conexao.execute(
+            "SELECT DISTINCT COALESCE(NULLIF(regiao, ''), 'Não informada') AS regiao FROM vendas"
+        ).fetchall()
+    ]
+    solicitada = normalizar(regiao_solicitada)
+    if solicitada and solicitada != "all":
+        return next((regiao for regiao in regioes if normalizar(regiao) == solicitada), None)
+    return next((regiao for regiao in regioes if normalizar(regiao) in texto), None)
+
+
+def aplicar_filtro_regiao(onde, valores, regiao):
+    """Acrescenta uma região ao filtro SQL já existente."""
+    if not regiao:
+        return onde, valores
+    conector = " AND" if onde else " WHERE"
+    return f"{onde}{conector} COALESCE(NULLIF(regiao, ''), 'Não informada') = ?", [*valores, regiao]
+
+
 def listar_produtos(periodo="all"):
     """Agrupa produtos no período escolhido usando SQL."""
     with conectar() as conexao:
@@ -468,19 +490,23 @@ def report_summary():
     })
 
 
-def listar_meses_ano_atual(conexao):
+def listar_meses_ano_atual(conexao, regiao=None):
     """Agrupa unidades e receita por mês do ano atual."""
+    filtro_regiao = " AND COALESCE(NULLIF(regiao, ''), 'Não informada') = ?" if regiao else ""
+    valores = [date(date.today().year, 1, 1).isoformat(), date.today().isoformat()]
+    if regiao:
+        valores.append(regiao)
     linhas = conexao.execute(
-        """
+        f"""
         SELECT strftime('%Y-%m', data_venda) AS month,
                SUM(unidades) AS units,
                SUM(receita) AS revenue
         FROM vendas
-        WHERE date(data_venda) BETWEEN date(?) AND date(?)
+        WHERE date(data_venda) BETWEEN date(?) AND date(?){filtro_regiao}
         GROUP BY strftime('%Y-%m', data_venda)
         ORDER BY month
         """,
-        [date(date.today().year, 1, 1).isoformat(), date.today().isoformat()],
+        valores,
     ).fetchall()
     return [dict(linha) for linha in linhas]
 
@@ -689,6 +715,8 @@ def ask():
 
     with conectar() as conexao:
         onde, valores, periodo, possui_historico = filtro_periodo(conexao, question.get("period", "all"))
+        regiao_consultada = encontrar_regiao_consultada(conexao, text, question.get("region"))
+        onde, valores = aplicar_filtro_regiao(onde, valores, regiao_consultada)
         total = conexao.execute(
             f"""
             SELECT COUNT(DISTINCT produto) AS produtos,
@@ -738,7 +766,7 @@ def ask():
             valores,
         ).fetchone()
         tendencias_regioes = calcular_tendencias_regioes(conexao)
-        meses = listar_meses_ano_atual(conexao)
+        meses = listar_meses_ano_atual(conexao, regiao_consultada)
 
     previsao = calcular_previsao_mensal(meses)
     tendencia = detectar_variacao_mensal(meses)
@@ -838,10 +866,11 @@ def ask():
             "highlight": moeda(total["receita"]),
         }
     else:
+        escopo = f" na região {regiao_consultada}" if regiao_consultada else ""
         answer = {
-            "eyebrow": "Consulta SQL de produtos",
+            "eyebrow": "Consulta SQL filtrada por região" if regiao_consultada else "Consulta SQL de produtos",
             "title": f"{melhor['produto']} foi o campeão de vendas",
-            "body": f"O banco encontrou {melhor['unidades']:g} unidades e {moeda(melhor['receita'])} em receita para esse produto.",
+            "body": f"O banco encontrou {melhor['unidades']:g} unidades e {moeda(melhor['receita'])} em receita para esse produto{escopo}.",
             "highlight": f"{melhor['unidades']:g} unidades",
         }
 
@@ -851,6 +880,7 @@ def ask():
         "query_executed": True,
         "history_available": possui_historico,
         "period": periodo,
+        "region": regiao_consultada,
     })
 
 
