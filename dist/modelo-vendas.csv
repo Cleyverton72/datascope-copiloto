@@ -1,6 +1,6 @@
-produto;categoria;unidades;receita;data
-Fone Wave Pro;Áudio;412;134960;2026-11-15
-Smartwatch Pulse;Wearables;356;106800;2026-11-15
-Caixa Sound Mini;Áudio;298;74500;2026-11-15
-Teclado Flow;Acessórios;265;68900;2026-11-15
-Mouse Move;Acessórios;221;48620;2026-11-15
+produto;categoria;região;unidades;receita;data
+Fone Wave Pro;Áudio;Sudeste;412;134960;2026-12-01
+Smartwatch Pulse;Wearables;Sul;356;106800;2026-12-01
+Caixa Sound Mini;Áudio;Nordeste;298;74500;2026-12-01
+Teclado Flow;Acessórios;Centro-Oeste;265;68900;2026-12-01
+Mouse Move;Acessórios;Norte;221;48620;2026-12-01

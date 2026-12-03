@@ -32,28 +32,28 @@ import {
 import "./styles.css";
 
 const initialProducts = [
-  { name: "Fone Wave Pro", category: "Áudio", units: 412, revenue: 134960, color: "#6c5ce7" },
-  { name: "Smartwatch Pulse", category: "Wearables", units: 356, revenue: 106800, color: "#2f80ed" },
-  { name: "Caixa Sound Mini", category: "Áudio", units: 298, revenue: 74500, color: "#1dbb8a" },
-  { name: "Teclado Flow", category: "Acessórios", units: 265, revenue: 68900, color: "#f2a93b" },
-  { name: "Mouse Move", category: "Acessórios", units: 221, revenue: 48620, color: "#e96d8c" },
+  { name: "Fone Wave Pro", category: "Áudio", region: "Sudeste", units: 412, revenue: 134960, color: "#6c5ce7" },
+  { name: "Smartwatch Pulse", category: "Wearables", region: "Sul", units: 356, revenue: 106800, color: "#2f80ed" },
+  { name: "Caixa Sound Mini", category: "Áudio", region: "Nordeste", units: 298, revenue: 74500, color: "#1dbb8a" },
+  { name: "Teclado Flow", category: "Acessórios", region: "Centro-Oeste", units: 265, revenue: 68900, color: "#f2a93b" },
+  { name: "Mouse Move", category: "Acessórios", region: "Norte", units: 221, revenue: 48620, color: "#e96d8c" },
 ];
 
 const periodDatasets = {
   month: initialProducts,
   quarter: [
-    { name: "Fone Wave Pro", category: "Áudio", units: 1128, revenue: 371040, color: "#6c5ce7" },
-    { name: "Smartwatch Pulse", category: "Wearables", units: 974, revenue: 292200, color: "#2f80ed" },
-    { name: "Caixa Sound Mini", category: "Áudio", units: 821, revenue: 205250, color: "#1dbb8a" },
-    { name: "Teclado Flow", category: "Acessórios", units: 735, revenue: 191100, color: "#f2a93b" },
-    { name: "Mouse Move", category: "Acessórios", units: 612, revenue: 134640, color: "#e96d8c" },
+    { name: "Fone Wave Pro", category: "Áudio", region: "Sudeste", units: 1128, revenue: 371040, color: "#6c5ce7" },
+    { name: "Smartwatch Pulse", category: "Wearables", region: "Sul", units: 974, revenue: 292200, color: "#2f80ed" },
+    { name: "Caixa Sound Mini", category: "Áudio", region: "Nordeste", units: 821, revenue: 205250, color: "#1dbb8a" },
+    { name: "Teclado Flow", category: "Acessórios", region: "Centro-Oeste", units: 735, revenue: 191100, color: "#f2a93b" },
+    { name: "Mouse Move", category: "Acessórios", region: "Norte", units: 612, revenue: 134640, color: "#e96d8c" },
   ],
   year: [
-    { name: "Fone Wave Pro", category: "Áudio", units: 4380, revenue: 1436640, color: "#6c5ce7" },
-    { name: "Smartwatch Pulse", category: "Wearables", units: 3740, revenue: 1122000, color: "#2f80ed" },
-    { name: "Caixa Sound Mini", category: "Áudio", units: 3160, revenue: 790000, color: "#1dbb8a" },
-    { name: "Teclado Flow", category: "Acessórios", units: 2840, revenue: 738400, color: "#f2a93b" },
-    { name: "Mouse Move", category: "Acessórios", units: 2410, revenue: 530200, color: "#e96d8c" },
+    { name: "Fone Wave Pro", category: "Áudio", region: "Sudeste", units: 4380, revenue: 1436640, color: "#6c5ce7" },
+    { name: "Smartwatch Pulse", category: "Wearables", region: "Sul", units: 3740, revenue: 1122000, color: "#2f80ed" },
+    { name: "Caixa Sound Mini", category: "Áudio", region: "Nordeste", units: 3160, revenue: 790000, color: "#1dbb8a" },
+    { name: "Teclado Flow", category: "Acessórios", region: "Centro-Oeste", units: 2840, revenue: 738400, color: "#f2a93b" },
+    { name: "Mouse Move", category: "Acessórios", region: "Norte", units: 2410, revenue: 530200, color: "#e96d8c" },
   ],
 };
 
@@ -80,11 +80,11 @@ const monthlyDemo = [
 ];
 
 const apiDemoProducts = [
-  { name: "Notebook Air 14", category: "Informática", units: 518, revenue: 181300, color: "#6c5ce7" },
-  { name: "Monitor View 27", category: "Informática", units: 402, revenue: 128640, color: "#2f80ed" },
-  { name: "Câmera Focus", category: "Imagem", units: 337, revenue: 97730, color: "#1dbb8a" },
-  { name: "Hub Connect", category: "Acessórios", units: 291, revenue: 55290, color: "#f2a93b" },
-  { name: "Luminária Beam", category: "Casa", units: 246, revenue: 34440, color: "#e96d8c" },
+  { name: "Notebook Air 14", category: "Informática", region: "Sudeste", units: 518, revenue: 181300, color: "#6c5ce7" },
+  { name: "Monitor View 27", category: "Informática", region: "Sul", units: 402, revenue: 128640, color: "#2f80ed" },
+  { name: "Câmera Focus", category: "Imagem", region: "Nordeste", units: 337, revenue: 97730, color: "#1dbb8a" },
+  { name: "Hub Connect", category: "Acessórios", region: "Centro-Oeste", units: 291, revenue: 55290, color: "#f2a93b" },
+  { name: "Luminária Beam", category: "Casa", region: "Norte", units: 246, revenue: 34440, color: "#e96d8c" },
 ];
 
 const chartColors = ["#6c5ce7", "#2f80ed", "#1dbb8a", "#f2a93b", "#e96d8c"];
@@ -97,6 +97,7 @@ const queryExamples = [
   "As vendas estão crescendo?",
   "Quanto falta para bater a meta?",
   "Quanto preciso vender por dia?",
+  "Qual região vendeu mais?",
 ];
 
 const chatSuggestions = [
@@ -108,6 +109,7 @@ const chatSuggestions = [
   "As vendas estão crescendo?",
   "Quanto falta para bater a meta?",
   "Quanto preciso vender por dia?",
+  "Qual região vendeu mais?",
 ];
 
 const apiUrl = import.meta.env.DEV ? "http://localhost:5000" : "";
@@ -137,13 +139,34 @@ function mapApiProducts(products) {
   return products.map((product, index) => ({
     name: product.produto,
     category: product.categoria,
+    region: product.regiao || "Não informada",
     units: Number(product.unidades),
     revenue: Number(product.receita),
     color: chartColors[index % chartColors.length],
   }));
 }
 
-function groupDatedProducts(rows, period) {
+function mapApiRegions(regions = []) {
+  return regions.map((region) => ({
+    name: region.regiao,
+    units: Number(region.unidades),
+    revenue: Number(region.receita),
+  }));
+}
+
+function groupProductsByRegion(products) {
+  const grouped = new Map();
+  products.forEach((product) => {
+    const name = product.region || "Não informada";
+    const previous = grouped.get(name) || { name, units: 0, revenue: 0 };
+    previous.units += product.units;
+    previous.revenue += product.revenue;
+    grouped.set(name, previous);
+  });
+  return [...grouped.values()].sort((a, b) => b.revenue - a.revenue);
+}
+
+function filterRowsByPeriod(rows, period) {
   const today = new Date();
   const starts = {
     month: new Date(today.getFullYear(), today.getMonth(), 1),
@@ -151,20 +174,34 @@ function groupDatedProducts(rows, period) {
     year: new Date(today.getFullYear(), 0, 1),
   };
   const start = starts[period];
+  return rows.filter((row) => {
+    const saleDate = new Date(`${row.date}T12:00:00`);
+    return !start || (saleDate >= start && saleDate <= today);
+  });
+}
+
+function groupDatedProducts(rows, period) {
   const grouped = new Map();
 
-  rows.forEach((row) => {
-    const saleDate = new Date(`${row.date}T12:00:00`);
-    if (start && (saleDate < start || saleDate > today)) return;
-    const previous = grouped.get(row.name) || { name: row.name, category: row.category, units: 0, revenue: 0 };
+  filterRowsByPeriod(rows, period).forEach((row) => {
+    const previous = grouped.get(row.name) || { name: row.name, category: row.category, region: row.region, units: 0, revenue: 0 };
     previous.units += row.units;
     previous.revenue += row.revenue;
+    if (previous.region !== row.region) previous.region = "Várias regiões";
     grouped.set(row.name, previous);
   });
 
   return [...grouped.values()]
     .sort((a, b) => b.units - a.units)
     .map((product, index) => ({ ...product, color: chartColors[index % chartColors.length] }));
+}
+
+function groupDatedRegions(rows, period) {
+  return groupProductsByRegion(filterRowsByPeriod(rows, period).map((row) => ({
+    region: row.region,
+    units: row.units,
+    revenue: row.revenue,
+  })));
 }
 
 function groupMonthlyRows(rows) {
@@ -236,7 +273,7 @@ function readStoredMonthlyGoal() {
   return storedGoal > 0 ? storedGoal : monthlyRevenueGoal;
 }
 
-function createAnswer(question, productData = initialProducts, monthData = monthlyDemo, goalTarget = monthlyRevenueGoal) {
+function createAnswer(question, productData = initialProducts, monthData = monthlyDemo, goalTarget = monthlyRevenueGoal, regionData = groupProductsByRegion(productData)) {
   const normalized = question.toLocaleLowerCase("pt-BR");
   const bestProduct = [...productData].sort((a, b) => b.units - a.units)[0];
   const worstProduct = [...productData].sort((a, b) => a.units - b.units)[0];
@@ -250,6 +287,8 @@ function createAnswer(question, productData = initialProducts, monthData = month
     .sort((a, b) => b[1] - a[1])[0] || [];
   const categoryShare = totalRevenue ? Math.round((topCategoryRevenue / totalRevenue) * 100) : 0;
   const productShare = totalRevenue ? Math.round((bestProduct.revenue / totalRevenue) * 100) : 0;
+  const topRegion = regionData[0];
+  const regionShare = totalRevenue && topRegion ? Math.round((topRegion.revenue / totalRevenue) * 100) : 0;
   const forecast = calculateMonthlyForecast(monthData);
   const insight = calculateMonthlyInsight(monthData);
   const goal = calculateMonthlyGoal(monthData, goalTarget);
@@ -337,9 +376,9 @@ function createAnswer(question, productData = initialProducts, monthData = month
   if (normalized.includes("região") || normalized.includes("regiao")) {
     return {
       eyebrow: "Análise regional",
-      title: "Ainda não encontrei a região nos dados",
-      body: 'A planilha atual contém produto, categoria, unidades e receita. Incluiremos a coluna "região" em uma próxima melhoria.',
-      highlight: "Coluna região ausente",
+      title: topRegion ? `${topRegion.name} lidera as vendas por região` : "Ainda não encontrei regiões nos dados",
+      body: topRegion ? `A região gerou ${formatMoney(topRegion.revenue)}, vendeu ${formatNumber(topRegion.units)} unidades e representa ${regionShare}% da receita.` : 'Adicione uma coluna chamada "região" no arquivo CSV.',
+      highlight: topRegion ? formatMoney(topRegion.revenue) : "Coluna região necessária",
     };
   }
 
@@ -670,7 +709,22 @@ function MonthlyTrend({ data, forecast, insight, goal, onGoalChange }) {
   );
 }
 
-function ReportsView({ products, summary, monthlyData, monthlyForecast, monthlyInsight, monthlyGoal, onGoalChange, fileName, periodLabel, pythonReport, onDownload, onBack }) {
+function BreakdownBars({ items }) {
+  const maxRevenue = Math.max(...items.map((item) => item.revenue), 1);
+  return (
+    <div className="category-bars">
+      {items.map((item, index) => (
+        <div className="category-row" key={item.name}>
+          <div><strong>{item.name}</strong><span>{formatNumber(item.units)} unidades</span></div>
+          <div className="category-track"><span style={{ width: `${(item.revenue / maxRevenue) * 100}%`, background: chartColors[index % chartColors.length] }} /></div>
+          <strong>{formatMoney(item.revenue)}</strong>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ReportsView({ products, regions, summary, monthlyData, monthlyForecast, monthlyInsight, monthlyGoal, onGoalChange, fileName, periodLabel, pythonReport, onDownload, onBack }) {
   const categories = useMemo(() => {
     const grouped = products.reduce((result, product) => {
       const current = result[product.category] || { name: product.category, units: 0, revenue: 0 };
@@ -682,7 +736,6 @@ function ReportsView({ products, summary, monthlyData, monthlyForecast, monthlyI
     return Object.values(grouped).sort((a, b) => b.revenue - a.revenue);
   }, [products]);
 
-  const maxCategoryRevenue = Math.max(...categories.map((category) => category.revenue), 1);
   const bestProduct = [...products].sort((a, b) => b.revenue - a.revenue)[0];
 
   return (
@@ -715,15 +768,7 @@ function ReportsView({ products, summary, monthlyData, monthlyForecast, monthlyI
             <div><span>Comparação</span><h2>Receita por categoria</h2></div>
             <small>{categories.length} categorias</small>
           </div>
-          <div className="category-bars">
-            {categories.map((category, index) => (
-              <div className="category-row" key={category.name}>
-                <div><strong>{category.name}</strong><span>{formatNumber(category.units)} unidades</span></div>
-                <div className="category-track"><span style={{ width: `${(category.revenue / maxCategoryRevenue) * 100}%`, background: chartColors[index % chartColors.length] }} /></div>
-                <strong>{formatMoney(category.revenue)}</strong>
-              </div>
-            ))}
-          </div>
+          <BreakdownBars items={categories} />
         </article>
 
         <article className="report-panel report-insight">
@@ -733,6 +778,14 @@ function ReportsView({ products, summary, monthlyData, monthlyForecast, monthlyI
           <p>O produto gerou {formatMoney(bestProduct.revenue)} e representa {summary.revenue ? Math.round((bestProduct.revenue / summary.revenue) * 100) : 0}% da receita analisada.</p>
           <div><small>Volume vendido</small><strong>{formatNumber(bestProduct.units)} unidades</strong></div>
         </article>
+      </section>
+
+      <section className="report-panel region-report">
+        <div className="report-panel-head">
+          <div><span>Mapa comercial</span><h2>Receita por região</h2></div>
+          <small>{regions.length} regiões</small>
+        </div>
+        <BreakdownBars items={regions} />
       </section>
 
       <section className="report-panel product-table-panel">
@@ -830,6 +883,7 @@ function AskView({ messages, question, setQuestion, onSubmit, loading, apiStatus
 
 function App() {
   const [products, setProducts] = useState(initialProducts);
+  const [regionData, setRegionData] = useState(() => groupProductsByRegion(initialProducts));
   const [period, setPeriod] = useState("month");
   const [periodMenuOpen, setPeriodMenuOpen] = useState(false);
   const [historyAvailable, setHistoryAvailable] = useState(true);
@@ -901,6 +955,7 @@ function App() {
         const currentProducts = mapApiProducts(result.products);
         if (!currentProducts.length) return;
         setProducts(currentProducts);
+        setRegionData(mapApiRegions(result.regions));
         setAnswer(createAnswer("produto", currentProducts));
         setFileName("SQLite — dados atuais");
         setHistoryAvailable(Boolean(result.history_available));
@@ -955,9 +1010,9 @@ function App() {
         return result.answer;
       }
       await new Promise((resolve) => window.setTimeout(resolve, 650));
-      return createAnswer(nextQuestion, products, monthlyData, monthlyGoalTarget);
+      return createAnswer(nextQuestion, products, monthlyData, monthlyGoalTarget, regionData);
     } catch {
-      return createAnswer(nextQuestion, products, monthlyData, monthlyGoalTarget);
+      return createAnswer(nextQuestion, products, monthlyData, monthlyGoalTarget, regionData);
     }
   }
 
@@ -997,11 +1052,14 @@ function App() {
       }
       const parsedCsv = parseSalesCsv(await file.text());
       let dashboardProducts = parsedCsv.products;
+      let dashboardRegions = parsedCsv.regions;
       let nextHistoryAvailable = apiStatus === "offline" && parsedCsv.historyAvailable;
       let nextPeriod = nextHistoryAvailable ? "month" : "all";
       if (nextHistoryAvailable) {
         const monthProducts = groupDatedProducts(parsedCsv.datedRows, "month");
+        const monthRegions = groupDatedRegions(parsedCsv.datedRows, "month");
         dashboardProducts = monthProducts.length ? monthProducts : parsedCsv.products;
+        dashboardRegions = monthRegions.length ? monthRegions : parsedCsv.regions;
         if (!monthProducts.length) nextPeriod = "all";
       }
       if (apiStatus === "online") {
@@ -1011,10 +1069,12 @@ function App() {
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "O Python não conseguiu gravar o CSV no banco SQL.");
         dashboardProducts = mapApiProducts(result.products);
+        dashboardRegions = mapApiRegions(result.regions);
         nextHistoryAvailable = Boolean(result.history_available);
         nextPeriod = result.period || (nextHistoryAvailable ? "month" : "all");
       }
       setProducts(dashboardProducts);
+      setRegionData(dashboardRegions);
       setFileName(file.name);
       setSalesApiSynced(false);
       setHistoryAvailable(nextHistoryAvailable);
@@ -1042,6 +1102,7 @@ function App() {
     setNotice("");
     try {
       let syncedProducts;
+      let syncedRegions;
       let sourceLabel;
       let nextHistoryAvailable = false;
       let nextPeriod = "all";
@@ -1051,16 +1112,19 @@ function App() {
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "A API de vendas não respondeu.");
         syncedProducts = mapApiProducts(result.products);
+        syncedRegions = mapApiRegions(result.regions);
         sourceLabel = result.source === "demo" ? "API Vendas — demonstração" : "API Vendas — externa";
         nextHistoryAvailable = Boolean(result.history_available);
         nextPeriod = result.period || (nextHistoryAvailable ? "month" : "all");
       } else {
         await new Promise((resolve) => window.setTimeout(resolve, 700));
         syncedProducts = apiDemoProducts;
+        syncedRegions = groupProductsByRegion(apiDemoProducts);
         sourceLabel = "API Vendas — demonstração";
       }
 
       setProducts(syncedProducts);
+      setRegionData(syncedRegions);
       setFileName(sourceLabel);
       setSalesApiSynced(true);
       setHistoryAvailable(nextHistoryAvailable);
@@ -1103,19 +1167,23 @@ function App() {
     }
     try {
       let nextProducts = periodDatasets[nextPeriod];
+      let nextRegions = groupProductsByRegion(nextProducts);
       if (apiStatus === "online") {
         const response = await fetch(`${apiUrl}/api/sql/products?period=${nextPeriod}`);
         const result = await response.json();
         if (!response.ok) throw new Error("O Python não conseguiu consultar esse período.");
         nextProducts = mapApiProducts(result.products);
+        nextRegions = mapApiRegions(result.regions);
         if (!nextProducts.length) throw new Error("Não existem vendas nesse período.");
       } else if (localDatedRows) {
         nextProducts = groupDatedProducts(localDatedRows, nextPeriod);
+        nextRegions = groupDatedRegions(localDatedRows, nextPeriod);
         if (!nextProducts.length) throw new Error("Não existem vendas nesse período.");
       }
       const nextLabel = periodOptions.find((option) => option.key === nextPeriod)?.label || "Período escolhido";
       setPeriod(nextPeriod);
       setProducts(nextProducts);
+      setRegionData(nextRegions);
       setAnswer(createAnswer("produto", nextProducts));
       setNoticeType("success");
       setNotice(`Painel atualizado para: ${nextLabel}.`);
@@ -1217,6 +1285,7 @@ function App() {
           <div className="page-wrap reports-wrap">
             <ReportsView
               products={products}
+              regions={regionData}
               summary={summary}
               monthlyData={monthlyData}
               monthlyForecast={monthlyForecast}

@@ -23,19 +23,19 @@ DATABASE_PATH = Path(os.environ.get("DATASCOPE_DB", BASE_DIR / "datascope.db"))
 META_RECEITA_MENSAL = 500_000
 
 TOTAIS_DEMO = [
-    {"produto": "Fone Wave Pro", "categoria": "Áudio", "mes": (412, 134960), "anterior": (366, 120000), "retrasado": (350, 116080), "ano": (4380, 1436640)},
-    {"produto": "Smartwatch Pulse", "categoria": "Wearables", "mes": (356, 106800), "anterior": (318, 95200), "retrasado": (300, 90200), "ano": (3740, 1122000)},
-    {"produto": "Caixa Sound Mini", "categoria": "Áudio", "mes": (298, 74500), "anterior": (270, 67500), "retrasado": (253, 63250), "ano": (3160, 790000)},
-    {"produto": "Teclado Flow", "categoria": "Acessórios", "mes": (265, 68900), "anterior": (242, 63200), "retrasado": (228, 59000), "ano": (2840, 738400)},
-    {"produto": "Mouse Move", "categoria": "Acessórios", "mes": (221, 48620), "anterior": (201, 44000), "retrasado": (190, 42020), "ano": (2410, 530200)},
+    {"produto": "Fone Wave Pro", "categoria": "Áudio", "regiao": "Sudeste", "mes": (412, 134960), "anterior": (366, 120000), "retrasado": (350, 116080), "ano": (4380, 1436640)},
+    {"produto": "Smartwatch Pulse", "categoria": "Wearables", "regiao": "Sul", "mes": (356, 106800), "anterior": (318, 95200), "retrasado": (300, 90200), "ano": (3740, 1122000)},
+    {"produto": "Caixa Sound Mini", "categoria": "Áudio", "regiao": "Nordeste", "mes": (298, 74500), "anterior": (270, 67500), "retrasado": (253, 63250), "ano": (3160, 790000)},
+    {"produto": "Teclado Flow", "categoria": "Acessórios", "regiao": "Centro-Oeste", "mes": (265, 68900), "anterior": (242, 63200), "retrasado": (228, 59000), "ano": (2840, 738400)},
+    {"produto": "Mouse Move", "categoria": "Acessórios", "regiao": "Norte", "mes": (221, 48620), "anterior": (201, 44000), "retrasado": (190, 42020), "ano": (2410, 530200)},
 ]
 
 VENDAS_API_DEMO = [
-    {"produto": "Notebook Air 14", "categoria": "Informática", "unidades": 518, "receita": 181300, "data": date.today().isoformat()},
-    {"produto": "Monitor View 27", "categoria": "Informática", "unidades": 402, "receita": 128640, "data": date.today().isoformat()},
-    {"produto": "Câmera Focus", "categoria": "Imagem", "unidades": 337, "receita": 97730, "data": date.today().isoformat()},
-    {"produto": "Hub Connect", "categoria": "Acessórios", "unidades": 291, "receita": 55290, "data": date.today().isoformat()},
-    {"produto": "Luminária Beam", "categoria": "Casa", "unidades": 246, "receita": 34440, "data": date.today().isoformat()},
+    {"produto": "Notebook Air 14", "categoria": "Informática", "regiao": "Sudeste", "unidades": 518, "receita": 181300, "data": date.today().isoformat()},
+    {"produto": "Monitor View 27", "categoria": "Informática", "regiao": "Sul", "unidades": 402, "receita": 128640, "data": date.today().isoformat()},
+    {"produto": "Câmera Focus", "categoria": "Imagem", "regiao": "Nordeste", "unidades": 337, "receita": 97730, "data": date.today().isoformat()},
+    {"produto": "Hub Connect", "categoria": "Acessórios", "regiao": "Centro-Oeste", "unidades": 291, "receita": 55290, "data": date.today().isoformat()},
+    {"produto": "Luminária Beam", "categoria": "Casa", "regiao": "Norte", "unidades": 246, "receita": 34440, "data": date.today().isoformat()},
 ]
 
 
@@ -79,6 +79,7 @@ def criar_historico_demo():
             vendas.append({
                 "produto": produto["produto"],
                 "categoria": produto["categoria"],
+                "regiao": produto["regiao"],
                 "unidades": unidades_antigas[indice],
                 "receita": receitas_antigas[indice],
                 "data_venda": date(hoje.year, mes, 15).isoformat(),
@@ -90,6 +91,7 @@ def criar_historico_demo():
             vendas.append({
                 "produto": produto["produto"],
                 "categoria": produto["categoria"],
+                "regiao": produto["regiao"],
                 "unidades": produto[chave][0],
                 "receita": produto[chave][1],
                 "data_venda": data_venda,
@@ -111,11 +113,12 @@ def salvar_produtos(produtos, conexao=None):
     try:
         banco.execute("DELETE FROM vendas")
         banco.executemany(
-            "INSERT INTO vendas (produto, categoria, unidades, receita, data_venda) VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO vendas (produto, categoria, regiao, unidades, receita, data_venda) VALUES (?, ?, ?, ?, ?, ?)",
             [
                 (
                     produto["produto"],
                     produto["categoria"],
+                    produto.get("regiao", "Não informada"),
                     produto["unidades"],
                     produto["receita"],
                     produto.get("data_venda"),
@@ -138,6 +141,7 @@ def preparar_banco():
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 produto TEXT NOT NULL,
                 categoria TEXT NOT NULL,
+                regiao TEXT NOT NULL DEFAULT 'Não informada',
                 unidades REAL NOT NULL DEFAULT 0,
                 receita REAL NOT NULL DEFAULT 0,
                 data_venda TEXT
@@ -147,6 +151,8 @@ def preparar_banco():
         colunas = {linha["name"] for linha in conexao.execute("PRAGMA table_info(vendas)").fetchall()}
         if "data_venda" not in colunas:
             conexao.execute("ALTER TABLE vendas ADD COLUMN data_venda TEXT")
+        if "regiao" not in colunas:
+            conexao.execute("ALTER TABLE vendas ADD COLUMN regiao TEXT NOT NULL DEFAULT 'Não informada'")
         conexao.execute("CREATE INDEX IF NOT EXISTS idx_vendas_data ON vendas(data_venda)")
         quantidade = conexao.execute("SELECT COUNT(*) FROM vendas").fetchone()[0]
         if quantidade == 0:
@@ -202,6 +208,24 @@ def listar_produtos(periodo="all"):
             FROM vendas{onde}
             GROUP BY produto, categoria
             ORDER BY unidades DESC
+            """,
+            valores,
+        ).fetchall()
+    return [dict(linha) for linha in linhas], possui_historico, periodo_aplicado
+
+
+def listar_regioes(periodo="all"):
+    """Agrupa unidades e receita por região no período escolhido."""
+    with conectar() as conexao:
+        onde, valores, periodo_aplicado, possui_historico = filtro_periodo(conexao, periodo)
+        linhas = conexao.execute(
+            f"""
+            SELECT COALESCE(NULLIF(regiao, ''), 'Não informada') AS regiao,
+                   SUM(unidades) AS unidades,
+                   SUM(receita) AS receita
+            FROM vendas{onde}
+            GROUP BY COALESCE(NULLIF(regiao, ''), 'Não informada')
+            ORDER BY receita DESC
             """,
             valores,
         ).fetchall()
@@ -270,10 +294,12 @@ def normalizar_vendas_api(conteudo):
         data_venda = normalizar_data(
             venda.get("data_venda") or venda.get("data") or venda.get("date") or venda.get("sale_date")
         )
-        chave = (nome, data_venda)
+        regiao = str(venda.get("regiao") or venda.get("region") or "Não informada").strip()
+        chave = (nome, regiao, data_venda)
         produto = agrupados.setdefault(chave, {
             "produto": nome,
             "categoria": str(venda.get("categoria") or venda.get("category") or "Sem categoria").strip(),
+            "regiao": regiao,
             "unidades": 0,
             "receita": 0,
             "data_venda": data_venda,
@@ -331,9 +357,12 @@ def sql_status():
 @app.get("/api/sql/products")
 def sql_products():
     """Devolve os produtos consultados no banco."""
-    produtos, possui_historico, periodo = listar_produtos(request.args.get("period", "all"))
+    periodo_solicitado = request.args.get("period", "all")
+    produtos, possui_historico, periodo = listar_produtos(periodo_solicitado)
+    regioes, _, _ = listar_regioes(periodo_solicitado)
     return jsonify({
         "products": produtos,
+        "regions": regioes,
         "history_available": possui_historico,
         "period": periodo,
     })
@@ -371,11 +400,22 @@ def report_summary():
             """,
             valores,
         ).fetchall()
+        regioes = conexao.execute(
+            f"""
+            SELECT COALESCE(NULLIF(regiao, ''), 'Não informada') AS regiao,
+                   SUM(unidades) AS unidades, SUM(receita) AS receita
+            FROM vendas{onde}
+            GROUP BY COALESCE(NULLIF(regiao, ''), 'Não informada')
+            ORDER BY receita DESC
+            """,
+            valores,
+        ).fetchall()
 
     return jsonify({
         "summary": dict(resumo),
         "categories": [dict(categoria) for categoria in categorias],
         "products": [dict(produto) for produto in produtos],
+        "regions": [dict(regiao) for regiao in regioes],
         "generated_by": "Python + SQLite",
         "history_available": possui_historico,
         "period": periodo,
@@ -514,10 +554,12 @@ def sync_sales_api():
         produtos, origem = buscar_vendas_api()
         salvar_produtos(produtos)
         produtos_agrupados, possui_historico, periodo = listar_produtos("month")
+        regioes, _, _ = listar_regioes(periodo)
         return jsonify({
             "message": "API de vendas sincronizada com o SQLite.",
             "source": origem,
             "products": produtos_agrupados,
+            "regions": regioes,
             "history_available": possui_historico,
             "period": periodo,
         })
@@ -545,6 +587,7 @@ def upload():
     cabecalhos = linhas[0].keys()
     coluna_produto = encontrar_coluna(cabecalhos, {"produto", "product", "nome", "item"})
     coluna_categoria = encontrar_coluna(cabecalhos, {"categoria", "category", "grupo"})
+    coluna_regiao = encontrar_coluna(cabecalhos, {"regiao", "region", "estado", "area"})
     coluna_unidades = encontrar_coluna(cabecalhos, {"unidades", "quantidade", "vendas", "units", "qtd"})
     coluna_receita = encontrar_coluna(cabecalhos, {"receita", "faturamento", "valor", "revenue", "total"})
     coluna_data = encontrar_coluna(cabecalhos, {"data", "date", "data_venda", "sale_date", "dt_venda"})
@@ -559,10 +602,12 @@ def upload():
         data_venda = normalizar_data(linha.get(coluna_data)) if coluna_data else None
         if coluna_data and linha.get(coluna_data) and not data_venda:
             return jsonify({"error": f'A data "{linha.get(coluna_data)}" não foi reconhecida.'}), 400
-        chave = (nome, data_venda)
+        regiao = (linha.get(coluna_regiao) or "Não informada").strip() if coluna_regiao else "Não informada"
+        chave = (nome, regiao, data_venda)
         produto = agrupados.setdefault(chave, {
             "produto": nome,
             "categoria": (linha.get(coluna_categoria) or "Sem categoria").strip() if coluna_categoria else "Sem categoria",
+            "regiao": regiao,
             "unidades": 0,
             "receita": 0,
             "data_venda": data_venda,
@@ -576,9 +621,11 @@ def upload():
 
     salvar_produtos(produtos)
     produtos_agrupados, possui_historico, periodo = listar_produtos("month")
+    regioes, _, _ = listar_regioes(periodo)
     return jsonify({
         "message": "Planilha gravada no SQLite.",
         "products": produtos_agrupados,
+        "regions": regioes,
         "history_available": possui_historico,
         "period": periodo,
     })
@@ -624,6 +671,17 @@ def ask():
             SELECT categoria, SUM(receita) AS receita
             FROM vendas{onde}
             GROUP BY categoria
+            ORDER BY receita DESC
+            LIMIT 1
+            """,
+            valores,
+        ).fetchone()
+        regiao = conexao.execute(
+            f"""
+            SELECT COALESCE(NULLIF(regiao, ''), 'Não informada') AS regiao,
+                   SUM(unidades) AS unidades, SUM(receita) AS receita
+            FROM vendas{onde}
+            GROUP BY COALESCE(NULLIF(regiao, ''), 'Não informada')
             ORDER BY receita DESC
             LIMIT 1
             """,
@@ -697,6 +755,13 @@ def ask():
             "title": f"{menor['produto']} teve o menor volume",
             "body": f"O banco encontrou {menor['unidades']:g} unidades e {moeda(menor['receita'])} em receita para esse produto.",
             "highlight": f"{menor['unidades']:g} unidades",
+        }
+    elif "regiao" in text:
+        answer = {
+            "eyebrow": "Consulta SQL por região",
+            "title": f"{regiao['regiao']} lidera as vendas por região",
+            "body": f"A região gerou {moeda(regiao['receita'])} e vendeu {regiao['unidades']:g} unidades no período.",
+            "highlight": moeda(regiao["receita"]),
         }
     elif "categoria" in text:
         answer = {

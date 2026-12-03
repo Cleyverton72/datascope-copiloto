@@ -34,9 +34,9 @@ class HistoricoVendasTest(unittest.TestCase):
         hoje = date.today().isoformat()
         mes_anterior = datascope.inicio_mes(1).replace(day=15).isoformat()
         csv = (
-            "produto;categoria;unidades;receita;data\n"
-            f"Fone;Áudio;10;1000;{hoje}\n"
-            f"Fone;Áudio;20;2000;{mes_anterior}\n"
+            "produto;categoria;região;unidades;receita;data\n"
+            f"Fone;Áudio;Sudeste;10;1000;{hoje}\n"
+            f"Fone;Áudio;Sudeste;20;2000;{mes_anterior}\n"
         )
 
         resposta = self.client.post(
@@ -48,6 +48,7 @@ class HistoricoVendasTest(unittest.TestCase):
         self.assertEqual(resposta.status_code, 200)
         self.assertTrue(conteudo["history_available"])
         self.assertEqual(conteudo["products"][0]["unidades"], 10)
+        self.assertEqual(conteudo["regions"][0]["regiao"], "Sudeste")
 
     def test_relatorio_mensal_soma_o_ano(self):
         conteudo = self.client.get("/api/reports/monthly").get_json()
@@ -130,6 +131,15 @@ class HistoricoVendasTest(unittest.TestCase):
 
         self.assertEqual(conteudo["answer"]["eyebrow"], "Ritmo diário calculado em Python")
         self.assertIn("por dia", conteudo["answer"]["highlight"])
+
+    def test_copiloto_responde_pergunta_sobre_regiao(self):
+        conteudo = self.client.post(
+            "/api/ask",
+            json={"question": "Qual região vendeu mais?", "period": "year"},
+        ).get_json()
+
+        self.assertEqual(conteudo["answer"]["eyebrow"], "Consulta SQL por região")
+        self.assertIn("região", conteudo["answer"]["title"])
 
     def test_csv_sem_data_mantem_todos_os_dados(self):
         csv = "produto;categoria;unidades;receita\nFone;Áudio;10;1000\n"

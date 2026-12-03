@@ -70,6 +70,7 @@ export function parseSalesCsv(text) {
   const aliases = {
     product: ["produto", "product", "nome", "item"],
     category: ["categoria", "category", "grupo"],
+    region: ["regiao", "region", "estado", "area"],
     units: ["unidades", "quantidade", "vendas", "units", "qtd"],
     revenue: ["receita", "faturamento", "valor", "revenue", "total"],
     date: ["data", "date", "data_venda", "sale_date", "dt_venda"],
@@ -83,6 +84,7 @@ export function parseSalesCsv(text) {
   }
 
   const grouped = new Map();
+  const groupedRegions = new Map();
   const datedRows = [];
   let validRows = 0;
   lines.slice(1).forEach((line) => {
@@ -92,20 +94,28 @@ export function parseSalesCsv(text) {
     validRows += 1;
 
     const category = indexes.category >= 0 ? cells[indexes.category]?.trim() || "Sem categoria" : "Sem categoria";
+    const region = indexes.region >= 0 ? cells[indexes.region]?.trim() || "Não informada" : "Não informada";
     const units = parseNumericValue(cells[indexes.units]);
     const revenue = indexes.revenue >= 0 ? parseNumericValue(cells[indexes.revenue]) : 0;
     const date = indexes.date >= 0 ? parseDateValue(cells[indexes.date]) : null;
-    if (date) datedRows.push({ name, category, units, revenue, date });
+    if (date) datedRows.push({ name, category, region, units, revenue, date });
 
     const previous = grouped.get(name) || {
       name,
       category,
+      region,
       units: 0,
       revenue: 0,
     };
     previous.units += units;
     previous.revenue += revenue;
+    if (previous.region !== region) previous.region = "Várias regiões";
     grouped.set(name, previous);
+
+    const previousRegion = groupedRegions.get(region) || { name: region, units: 0, revenue: 0 };
+    previousRegion.units += units;
+    previousRegion.revenue += revenue;
+    groupedRegions.set(region, previousRegion);
   });
 
   const parsed = [...grouped.values()]
@@ -116,6 +126,7 @@ export function parseSalesCsv(text) {
   if (!parsed.length) throw new Error("Não encontrei vendas válidas nesse arquivo.");
   return {
     products: parsed,
+    regions: [...groupedRegions.values()].sort((a, b) => b.revenue - a.revenue),
     datedRows,
     historyAvailable: indexes.date >= 0 && datedRows.length === validRows,
   };
