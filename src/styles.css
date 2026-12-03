@@ -146,6 +146,8 @@ button { cursor: pointer; }
 .report-heading-actions { display: flex; align-items: center; gap: 10px; }
 .report-heading-actions button { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 15px; color: #fff; background: var(--violet); border: 0; border-radius: 10px; font-size: 13px; font-weight: 750; }
 .report-heading-actions button:hover { background: var(--violet-dark); }
+.report-download { display: grid; justify-items: center; gap: 5px; }
+.report-download small { color: #8d95a5; font-size: 12px; }
 .report-engine { display: flex; align-items: center; gap: 7px; min-height: 42px; padding: 0 12px; color: #737d91; background: #fff; border: 1px solid var(--line); border-radius: 10px; font-size: 12px; font-weight: 700; }
 .report-engine.online { color: #11845f; background: #eefaf5; border-color: #d6f1e6; }
 .report-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
@@ -480,6 +482,8 @@ button { cursor: pointer; }
   .source-detail { min-height: 360px; }
   .report-heading-actions { width: 100%; align-items: stretch; flex-direction: column; }
   .report-heading-actions button, .report-engine { justify-content: center; }
+  .report-download { width: 100%; }
+  .report-download button { width: 100%; }
   .monthly-head { align-items: flex-start; flex-direction: column; }
   .monthly-heading { width: 100%; align-items: flex-start; flex-direction: column; gap: 12px; }
   .monthly-summary { justify-items: start; }

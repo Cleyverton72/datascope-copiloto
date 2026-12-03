@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { parseSalesCsv } from "./csv.js";
+import { buildSalesReportCsv } from "./report.js";
 import {
   ArrowUpRight,
   BarChart3,
@@ -864,7 +865,10 @@ function ReportsView({ products, regions, regionTrends, summary, monthlyData, mo
           <span className={`report-engine ${pythonReport ? "online" : ""}`}>
             <Database size={15} /> {pythonReport ? pythonReport.generated_by : "Análise no navegador"}
           </span>
-          <button onClick={onDownload}><Download size={17} /> Baixar relatório CSV</button>
+          <div className="report-download">
+            <button onClick={onDownload}><Download size={17} /> Baixar relatório completo</button>
+            <small>Resumo, produtos, regiões e meta</small>
+          </div>
         </div>
       </section>
 
@@ -1396,11 +1400,17 @@ function App() {
   }
 
   function downloadReport() {
-    const header = ["produto", "categoria", "unidades", "receita"];
-    const rows = visibleProducts.map((product) => [product.name, product.category, product.units, product.revenue]);
-    const csv = [header, ...rows]
-      .map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(","))
-      .join("\n");
+    const csv = buildSalesReportCsv({
+      fileName,
+      periodLabel: scopeLabel,
+      summary,
+      products: visibleProducts,
+      regions: visibleRegions,
+      regionTrends: visibleRegionTrends,
+      monthlyForecast,
+      monthlyInsight,
+      monthlyGoal,
+    });
     const url = URL.createObjectURL(new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
@@ -1408,7 +1418,7 @@ function App() {
     link.click();
     URL.revokeObjectURL(url);
     setNoticeType("success");
-    setNotice("Relatório CSV preparado para download.");
+    setNotice("Relatório completo preparado: resumo, produtos, regiões e meta.");
     window.setTimeout(() => setNotice(""), 4000);
   }
 
