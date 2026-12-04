@@ -40,6 +40,7 @@ export const Plug = icon(<><path d="m8 12 8-8M14 3l7 7M4 14l6 6"/><path d="m5 13
 export const Search = icon(<><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></>);
 export const Send = icon(<><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></>);
 export const Settings = icon(<><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.4-2.4 1A7 7 0 0 0 15 6l-.3-2.6h-4L10.4 6A7 7 0 0 0 9 7.1l-2.4-1-2 3.4 2 1.5a7 7 0 0 0 0 2l-2 1.5 2 3.4 2.4-1A7 7 0 0 0 10.4 18l.3 2.6h4L15 18a7 7 0 0 0 1.5-1.1l2.4 1 2-3.4-2-1.5a7 7 0 0 0 .1-1z"/></>);
+export const ShieldCheck = icon(<><path d="M12 3 20 6v6c0 5-3.4 8-8 10-4.6-2-8-5-8-10V6z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></>);
 export const ShoppingBag = icon(<><path d="M5 8h14l-1 13H6z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></>);
 export const Sparkles = icon(<><path d="m12 3 1.2 3.8L17 8l-3.8 1.2L12 13l-1.2-3.8L7 8l3.8-1.2z"/><path d="m19 14 .7 2.3L22 17l-2.3.7L19 20l-.7-2.3L16 17l2.3-.7z"/></>);
 export const TrendingUp = icon(<><path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/></>);

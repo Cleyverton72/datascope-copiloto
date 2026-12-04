@@ -22,6 +22,7 @@ import {
   Search,
   Send,
   Settings,
+  ShieldCheck,
   ShoppingBag,
   Sparkles,
   TrendingUp,
@@ -110,6 +111,7 @@ const queryExamples = [
   "Qual região cresceu mais?",
   "Qual produto lidera no Sudeste?",
   "Compare Sudeste e Sul",
+  "Existe risco de concentração nas vendas?",
 ];
 
 const chatSuggestions = [
@@ -125,6 +127,7 @@ const chatSuggestions = [
   "Qual região cresceu mais?",
   "Qual produto lidera no Sudeste?",
   "Compare Sudeste e Sul",
+  "Existe risco de concentração nas vendas?",
 ];
 
 const apiUrl = import.meta.env.DEV ? "http://localhost:5000" : "";
@@ -257,6 +260,21 @@ function buildRegionalComparison(regions = []) {
   };
 }
 
+function buildConcentrationAnalysis(products = []) {
+  if (!products.length) return null;
+  const totalRevenue = products.reduce((total, product) => total + product.revenue, 0);
+  const leader = [...products].sort((a, b) => b.revenue - a.revenue)[0];
+  const sharePercent = totalRevenue ? Math.round((leader.revenue / totalRevenue) * 100) : 0;
+
+  if (sharePercent > 50) {
+    return { level: "high", title: "Concentração alta de receita", message: "Mais da metade da receita depende de um único produto.", leader, sharePercent };
+  }
+  if (sharePercent > 35) {
+    return { level: "attention", title: "Atenção à concentração de receita", message: "O produto líder tem uma participação importante na receita.", leader, sharePercent };
+  }
+  return { level: "balanced", title: "Receita bem distribuída", message: "Nenhum produto concentra mais de 35% da receita.", leader, sharePercent };
+}
+
 function filterRowsByPeriod(rows, period) {
   const today = new Date();
   const starts = {
@@ -387,6 +405,7 @@ function createAnswer(question, productData = initialProducts, monthData = month
   const productRegions = [...new Set(productData.map((product) => product.region).filter(Boolean))];
   const scopedRegion = productRegions.length === 1 ? productRegions[0] : null;
   const regionalComparison = buildRegionalComparison(regionData);
+  const concentration = buildConcentrationAnalysis(productData);
   const wantsRegionalComparison = ["compare", "comparar", "comparação", "versus"].some((word) => normalized.includes(word));
 
   if (wantsRegionalComparison && regionalComparison) {
@@ -395,6 +414,15 @@ function createAnswer(question, productData = initialProducts, monthData = month
       title: `${regionalComparison.leader.name} lidera a comparação`,
       body: `${regionalComparison.leader.name} gerou ${formatMoney(regionalComparison.leader.revenue)}, contra ${formatMoney(regionalComparison.other.revenue)} de ${regionalComparison.other.name}. A diferença foi de ${formatMoney(regionalComparison.difference)}.`,
       highlight: `${regionalComparison.differencePercent}% a mais`,
+    };
+  }
+
+  if (normalized.includes("concentr") || normalized.includes("dependên") || normalized.includes("dependen") || (normalized.includes("risco") && normalized.includes("venda"))) {
+    return {
+      eyebrow: "Risco de concentração",
+      title: concentration.title,
+      body: `${concentration.leader.name} representa ${concentration.sharePercent}% da receita. ${concentration.message}`,
+      highlight: `${concentration.sharePercent}% da receita`,
     };
   }
 
@@ -852,6 +880,7 @@ function ReportsView({ products, regions, regionTrends, summary, monthlyData, mo
 
   const bestProduct = [...products].sort((a, b) => b.revenue - a.revenue)[0];
   const regionalComparison = buildRegionalComparison(regions);
+  const concentration = buildConcentrationAnalysis(products);
 
   return (
     <div className="reports-page">
@@ -877,6 +906,21 @@ function ReportsView({ products, regions, regionTrends, summary, monthlyData, mo
         <div><span>Unidades vendidas</span><strong>{formatNumber(summary.units)}</strong><small>{periodLabel}</small></div>
         <div><span>Produto líder</span><strong>{bestProduct.name}</strong><small>{formatMoney(bestProduct.revenue)} em receita</small></div>
       </section>
+
+      {concentration && (
+        <section className={`concentration-card ${concentration.level}`} aria-label="Saúde da concentração de receita">
+          <span className="concentration-icon"><ShieldCheck size={25} /></span>
+          <div className="concentration-copy">
+            <span>Saúde da receita</span>
+            <h2>{concentration.title}</h2>
+            <p>{concentration.leader.name} representa {concentration.sharePercent}% da receita. {concentration.message}</p>
+          </div>
+          <div className="concentration-score">
+            <strong>{concentration.sharePercent}%</strong>
+            <small>produto líder</small>
+          </div>
+        </section>
+      )}
 
       <MonthlyTrend data={monthlyData} forecast={monthlyForecast} insight={monthlyInsight} goal={monthlyGoal} onGoalChange={onGoalChange} />
 

@@ -188,6 +188,22 @@ class HistoricoVendasTest(unittest.TestCase):
         self.assertIn("Sul", conteudo["answer"]["body"])
         self.assertGreater(conteudo["region_comparison"]["difference"], 0)
 
+    def test_copiloto_analisa_concentracao_da_receita(self):
+        conteudo = self.client.post(
+            "/api/ask",
+            json={"question": "Existe risco de concentração nas vendas?", "period": "month"},
+        ).get_json()
+
+        self.assertEqual(conteudo["answer"]["eyebrow"], "Risco de concentração calculado em Python")
+        self.assertIn("%", conteudo["answer"]["highlight"])
+        self.assertEqual(conteudo["concentration"]["level"], "balanced")
+
+    def test_concentracao_alta_quando_um_produto_domina_a_receita(self):
+        analise = datascope.analisar_concentracao("Fone", 600, 1000)
+
+        self.assertEqual(analise["level"], "high")
+        self.assertEqual(analise["share_percent"], 60)
+
     def test_csv_sem_data_mantem_todos_os_dados(self):
         csv = "produto;categoria;unidades;receita\nFone;Áudio;10;1000\n"
         self.client.post(

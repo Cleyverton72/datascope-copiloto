@@ -261,6 +261,30 @@ def comparar_regioes(conexao, onde, valores, regioes):
     }
 
 
+def analisar_concentracao(produto, receita_produto, receita_total):
+    """Classifica quanto a receita depende do produto líder."""
+    participacao = round((receita_produto / receita_total) * 100) if receita_total else 0
+    if participacao > 50:
+        nivel = "high"
+        titulo = "Concentração alta de receita"
+        mensagem = "Mais da metade da receita depende de um único produto. Vale acompanhar alternativas para reduzir esse risco."
+    elif participacao > 35:
+        nivel = "attention"
+        titulo = "Atenção à concentração de receita"
+        mensagem = "O produto líder tem uma participação importante. Acompanhe os demais produtos para manter a receita equilibrada."
+    else:
+        nivel = "balanced"
+        titulo = "Receita bem distribuída"
+        mensagem = "Nenhum produto concentra mais de 35% da receita. O resultado está distribuído entre diferentes produtos."
+    return {
+        "level": nivel,
+        "title": titulo,
+        "message": mensagem,
+        "product": produto,
+        "share_percent": participacao,
+    }
+
+
 def listar_produtos(periodo="all"):
     """Agrupa produtos no período escolhido usando SQL."""
     with conectar() as conexao:
@@ -781,6 +805,15 @@ def ask():
             """,
             valores,
         ).fetchone()
+        lider_receita = conexao.execute(
+            f"""
+            SELECT produto, SUM(receita) AS receita
+            FROM vendas{onde}
+            GROUP BY produto
+            ORDER BY receita DESC LIMIT 1
+            """,
+            valores,
+        ).fetchone()
         menor = conexao.execute(
             f"""
             SELECT produto, categoria, SUM(unidades) AS unidades, SUM(receita) AS receita
@@ -817,6 +850,9 @@ def ask():
     previsao = calcular_previsao_mensal(meses)
     tendencia = detectar_variacao_mensal(meses)
     meta = calcular_meta_mensal(meses, question.get("goal"))
+    concentracao = analisar_concentracao(
+        lider_receita["produto"], lider_receita["receita"], total["receita"]
+    ) if lider_receita else None
 
     if not melhor:
         return jsonify({
@@ -840,6 +876,13 @@ def ask():
             "title": f"{lider['regiao']} lidera a comparação",
             "body": f"{lider['regiao']} gerou {moeda(lider['receita'])}, contra {moeda(outra['receita'])} de {outra['regiao']}. A diferença foi de {moeda(comparacao_regional['difference'])}.",
             "highlight": f"{comparacao_regional['difference_percent']}% a mais",
+        }
+    elif "concentr" in text or "dependen" in text or ("risco" in text and "venda" in text):
+        answer = {
+            "eyebrow": "Risco de concentração calculado em Python",
+            "title": concentracao["title"],
+            "body": f"{concentracao['product']} representa {concentracao['share_percent']}% da receita. {concentracao['message']}",
+            "highlight": f"{concentracao['share_percent']}% da receita",
         }
     elif "regiao" in text and any(palavra in text for palavra in ("cresceu", "crescimento", "alta", "subiu")):
         destaque = tendencias_regioes[0] if tendencias_regioes else None
@@ -937,6 +980,7 @@ def ask():
         "period": periodo,
         "region": regiao_consultada,
         "region_comparison": comparacao_regional,
+        "concentration": concentracao,
     })
 
 

@@ -156,6 +156,23 @@ button { cursor: pointer; }
 .report-kpis span { color: #858e9f; font-size: 13px; font-weight: 650; }
 .report-kpis strong { margin-top: 8px; overflow: hidden; color: #273146; font-size: 22px; letter-spacing: -.5px; text-overflow: ellipsis; white-space: nowrap; }
 .report-kpis small { margin-top: 7px; color: #9aa2b1; font-size: 12px; }
+.concentration-card { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px; padding: 18px 20px; background: #effaf6; border: 1px solid #ccecdf; border-radius: 14px; }
+.concentration-card.attention { background: #fff8e8; border-color: #f1dfad; }
+.concentration-card.high { background: #fff0f2; border-color: #efcbd2; }
+.concentration-icon { display: grid; place-items: center; width: 46px; height: 46px; color: #16845f; background: #d8f3e9; border-radius: 13px; }
+.concentration-card.attention .concentration-icon { color: #a66a00; background: #ffebba; }
+.concentration-card.high .concentration-icon { color: #b53d55; background: #f9dbe1; }
+.concentration-copy span { color: #16845f; font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+.concentration-card.attention .concentration-copy span { color: #94620a; }
+.concentration-card.high .concentration-copy span { color: #a73c51; }
+.concentration-copy h2 { margin: 4px 0 3px; color: #273146; font-size: 18px; }
+.concentration-copy p { margin: 0; color: #687589; font-size: 14px; line-height: 1.5; }
+.concentration-score { min-width: 94px; padding-left: 18px; border-left: 1px solid rgba(22,132,95,.2); text-align: right; }
+.concentration-score strong, .concentration-score small { display: block; }
+.concentration-score strong { color: #16845f; font-size: 28px; }
+.concentration-card.attention .concentration-score strong { color: #a66a00; }
+.concentration-card.high .concentration-score strong { color: #b53d55; }
+.concentration-score small { margin-top: 2px; color: #7d899a; font-size: 12px; }
 .report-layout { display: grid; grid-template-columns: 1.35fr .65fr; gap: 14px; }
 .report-panel { background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 5px 18px rgba(23,32,51,.035); }
 .report-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 19px 21px; border-bottom: 1px solid #eef0f4; }
@@ -453,6 +470,8 @@ button { cursor: pointer; }
   .sources-hero { align-items: flex-start; flex-direction: column; padding: 30px; }
   .connection-summary { width: 100%; }
   .report-kpis { grid-template-columns: 1fr; }
+  .concentration-card { grid-template-columns: auto 1fr; }
+  .concentration-score { grid-column: 2; padding: 0; border: 0; text-align: left; }
   .chat-heading { align-items: flex-start; flex-direction: column; }
   .chat-engine { align-self: stretch; justify-content: center; }
 }
