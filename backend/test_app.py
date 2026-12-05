@@ -204,6 +204,22 @@ class HistoricoVendasTest(unittest.TestCase):
         self.assertEqual(analise["level"], "high")
         self.assertEqual(analise["share_percent"], 60)
 
+    def test_copiloto_verifica_qualidade_dos_dados(self):
+        conteudo = self.client.post(
+            "/api/ask",
+            json={"question": "Meus dados têm algum problema?", "period": "month"},
+        ).get_json()
+
+        self.assertEqual(conteudo["answer"]["eyebrow"], "Qualidade dos dados calculada em Python")
+        self.assertEqual(conteudo["data_quality"]["score"], 100)
+        self.assertIn("100", conteudo["answer"]["highlight"])
+
+    def test_qualidade_cai_quando_faltam_campos_importantes(self):
+        qualidade = datascope.classificar_qualidade_dados(1, 1, 1, False)
+
+        self.assertEqual(qualidade["score"], 25)
+        self.assertEqual(qualidade["status"], "critical")
+
     def test_csv_sem_data_mantem_todos_os_dados(self):
         csv = "produto;categoria;unidades;receita\nFone;Áudio;10;1000\n"
         self.client.post(

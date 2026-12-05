@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { parseSalesCsv } from "./csv.js";
+import { buildDataQuality } from "./quality.js";
 import { buildSalesReportCsv } from "./report.js";
 import {
   ArrowUpRight,
@@ -112,6 +113,7 @@ const queryExamples = [
   "Qual produto lidera no Sudeste?",
   "Compare Sudeste e Sul",
   "Existe risco de concentração nas vendas?",
+  "Meus dados têm algum problema?",
 ];
 
 const chatSuggestions = [
@@ -128,6 +130,7 @@ const chatSuggestions = [
   "Qual produto lidera no Sudeste?",
   "Compare Sudeste e Sul",
   "Existe risco de concentração nas vendas?",
+  "Meus dados têm algum problema?",
 ];
 
 const apiUrl = import.meta.env.DEV ? "http://localhost:5000" : "";
@@ -406,6 +409,7 @@ function createAnswer(question, productData = initialProducts, monthData = month
   const scopedRegion = productRegions.length === 1 ? productRegions[0] : null;
   const regionalComparison = buildRegionalComparison(regionData);
   const concentration = buildConcentrationAnalysis(productData);
+  const dataQuality = buildDataQuality(productData, monthData.length > 0);
   const wantsRegionalComparison = ["compare", "comparar", "comparação", "versus"].some((word) => normalized.includes(word));
 
   if (wantsRegionalComparison && regionalComparison) {
@@ -423,6 +427,16 @@ function createAnswer(question, productData = initialProducts, monthData = month
       title: concentration.title,
       body: `${concentration.leader.name} representa ${concentration.sharePercent}% da receita. ${concentration.message}`,
       highlight: `${concentration.sharePercent}% da receita`,
+    };
+  }
+
+  if (normalized.includes("qualidade") || normalized.includes("problema") || normalized.includes("corrigir")) {
+    const warnings = dataQuality.checks.filter((check) => !check.ok).map((check) => check.detail);
+    return {
+      eyebrow: "Qualidade dos dados",
+      title: dataQuality.title,
+      body: `A nota da fonte é ${dataQuality.score} de 100. ${warnings.length ? `Encontrei: ${warnings.join("; ")}.` : "Receita, região e datas passaram na verificação."}`,
+      highlight: `Nota ${dataQuality.score}/100`,
     };
   }
 
@@ -626,7 +640,7 @@ function MetricCard({ icon: Icon, label, value, change, tone }) {
   );
 }
 
-function SourcesView({ fileName, apiStatus, salesApiSynced, productCount, syncing, onFile, onSync, onBack }) {
+function SourcesView({ fileName, apiStatus, salesApiSynced, productCount, quality, syncing, onFile, onSync, onBack }) {
   return (
     <div className="sources-page">
       <section className="sources-hero">
@@ -701,6 +715,26 @@ function SourcesView({ fileName, apiStatus, salesApiSynced, productCount, syncin
             <Plug size={17} /> {syncing ? "Sincronizando..." : "Sincronizar agora"}
           </button>
         </article>
+      </section>
+
+      <section className={`data-quality-panel ${quality.status}`} aria-label="Qualidade dos dados conectados">
+        <div className="data-quality-head">
+          <span className="data-quality-icon"><ShieldCheck size={25} /></span>
+          <div>
+            <span className="source-type">Verificação automática</span>
+            <h2>Qualidade dos dados</h2>
+            <p>{quality.title}</p>
+          </div>
+          <div className="data-quality-score"><strong>{quality.score}</strong><small>de 100</small></div>
+        </div>
+        <div className="data-quality-checks">
+          {quality.checks.map((check) => (
+            <div className={check.ok ? "ok" : "warning"} key={check.key}>
+              <span>{check.ok ? <Check size={17} /> : <HelpCircle size={17} />}</span>
+              <div><strong>{check.label}</strong><small>{check.detail}</small></div>
+            </div>
+          ))}
+        </div>
       </section>
 
       <section className="security-note">
@@ -1135,6 +1169,7 @@ function App() {
       average: units ? revenue / units : 0,
     };
   }, [visibleProducts]);
+  const dataQuality = useMemo(() => buildDataQuality(products, historyAvailable), [products, historyAvailable]);
 
   useEffect(() => {
     window.localStorage.setItem(monthlyGoalStorageKey, String(monthlyGoalTarget));
@@ -1564,6 +1599,7 @@ function App() {
               apiStatus={apiStatus}
               salesApiSynced={salesApiSynced}
               productCount={products.length}
+              quality={dataQuality}
               syncing={syncing}
               onFile={handleFile}
               onSync={syncSalesApi}

@@ -285,6 +285,52 @@ def analisar_concentracao(produto, receita_produto, receita_total):
     }
 
 
+def classificar_qualidade_dados(total_produtos, sem_receita, sem_regiao, possui_historico):
+    """Calcula uma nota para a qualidade dos dados conectados."""
+    nota = 100 if total_produtos else 0
+    if sem_receita:
+        nota -= 30
+    if sem_regiao:
+        nota -= 25
+    if not possui_historico:
+        nota -= 20
+    nota = max(nota, 0)
+
+    if nota >= 90:
+        status, titulo = "great", "Dados prontos para análise"
+    elif nota >= 60:
+        status, titulo = "attention", "Alguns dados precisam de atenção"
+    else:
+        status, titulo = "critical", "A fonte precisa de correções"
+
+    return {
+        "score": nota,
+        "status": status,
+        "title": titulo,
+        "zero_revenue_products": sem_receita,
+        "missing_region_products": sem_regiao,
+        "history_available": possui_historico,
+    }
+
+
+def analisar_qualidade_banco(conexao):
+    """Inspeciona receita, região e datas na tabela de vendas."""
+    linhas = conexao.execute(
+        """
+        SELECT produto,
+               SUM(receita) AS receita,
+               MAX(CASE WHEN regiao IS NULL OR TRIM(regiao) = '' THEN 1 ELSE 0 END) AS sem_regiao
+        FROM vendas
+        GROUP BY produto
+        """
+    ).fetchall()
+    sem_receita = sum(1 for linha in linhas if not linha["receita"] or linha["receita"] <= 0)
+    sem_regiao = sum(1 for linha in linhas if linha["sem_regiao"])
+    return classificar_qualidade_dados(
+        len(linhas), sem_receita, sem_regiao, historico_disponivel(conexao)
+    )
+
+
 def listar_produtos(periodo="all"):
     """Agrupa produtos no período escolhido usando SQL."""
     with conectar() as conexao:
@@ -497,6 +543,14 @@ def sql_products():
         "history_available": possui_historico,
         "period": periodo,
     })
+
+
+@app.get("/api/sql/quality")
+def sql_quality():
+    """Devolve a nota de qualidade da fonte conectada."""
+    with conectar() as conexao:
+        qualidade = analisar_qualidade_banco(conexao)
+    return jsonify(qualidade)
 
 
 @app.get("/api/reports/summary")
@@ -846,6 +900,7 @@ def ask():
         ).fetchone()
         tendencias_regioes = calcular_tendencias_regioes(conexao)
         meses = listar_meses_ano_atual(conexao, regiao_consultada)
+        qualidade = analisar_qualidade_banco(conexao)
 
     previsao = calcular_previsao_mensal(meses)
     tendencia = detectar_variacao_mensal(meses)
@@ -883,6 +938,20 @@ def ask():
             "title": concentracao["title"],
             "body": f"{concentracao['product']} representa {concentracao['share_percent']}% da receita. {concentracao['message']}",
             "highlight": f"{concentracao['share_percent']}% da receita",
+        }
+    elif "qualidade" in text or "problema" in text or "corrigir" in text:
+        detalhes = []
+        if qualidade["zero_revenue_products"]:
+            detalhes.append(f"{qualidade['zero_revenue_products']} produto(s) com receita zerada")
+        if qualidade["missing_region_products"]:
+            detalhes.append(f"{qualidade['missing_region_products']} produto(s) sem região")
+        if not qualidade["history_available"]:
+            detalhes.append("histórico sem datas completas")
+        answer = {
+            "eyebrow": "Qualidade dos dados calculada em Python",
+            "title": qualidade["title"],
+            "body": f"A nota da fonte é {qualidade['score']} de 100. " + ("Encontrei: " + "; ".join(detalhes) + "." if detalhes else "Receita, região e datas passaram na verificação."),
+            "highlight": f"Nota {qualidade['score']}/100",
         }
     elif "regiao" in text and any(palavra in text for palavra in ("cresceu", "crescimento", "alta", "subiu")):
         destaque = tendencias_regioes[0] if tendencias_regioes else None
@@ -981,6 +1050,7 @@ def ask():
         "region": regiao_consultada,
         "region_comparison": comparacao_regional,
         "concentration": concentracao,
+        "data_quality": qualidade,
     })
 
 
