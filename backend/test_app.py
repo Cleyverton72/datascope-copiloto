@@ -198,6 +198,18 @@ class HistoricoVendasTest(unittest.TestCase):
         self.assertIn("%", conteudo["answer"]["highlight"])
         self.assertEqual(conteudo["concentration"]["level"], "balanced")
 
+    def test_copiloto_monta_ranking_dos_tres_produtos_lideres(self):
+        conteudo = self.client.post(
+            "/api/ask",
+            json={"question": "Quais são os 3 produtos líderes?", "period": "month"},
+        ).get_json()
+
+        ranking = conteudo["product_ranking"]
+        self.assertEqual(conteudo["answer"]["eyebrow"], "Ranking calculado em Python")
+        self.assertEqual([item["position"] for item in ranking], [1, 2, 3])
+        self.assertGreaterEqual(ranking[0]["receita"], ranking[1]["receita"])
+        self.assertGreaterEqual(ranking[1]["receita"], ranking[2]["receita"])
+
     def test_concentracao_alta_quando_um_produto_domina_a_receita(self):
         analise = datascope.analisar_concentracao("Fone", 600, 1000)
 

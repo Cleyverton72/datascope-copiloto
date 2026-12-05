@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { parseSalesCsv } from "./csv.js";
 import { buildDataQuality } from "./quality.js";
 import { buildSalesReportCsv } from "./report.js";
+import { buildProductRanking } from "./ranking.js";
 import {
   ArrowUpRight,
   BarChart3,
@@ -104,6 +105,7 @@ const monthlyGoalStorageKey = "datascope-monthly-goal";
 
 const queryExamples = [
   "Qual produto vendeu mais este mês?",
+  "Quais são os 3 produtos líderes?",
   "Qual a previsão do próximo mês?",
   "As vendas estão crescendo?",
   "Quanto falta para bater a meta?",
@@ -118,6 +120,7 @@ const queryExamples = [
 
 const chatSuggestions = [
   "Qual produto vendeu mais?",
+  "Quais são os 3 produtos líderes?",
   "Qual produto vendeu menos?",
   "Quantos produtos existem?",
   "Qual categoria lidera a receita?",
@@ -409,6 +412,7 @@ function createAnswer(question, productData = initialProducts, monthData = month
   const scopedRegion = productRegions.length === 1 ? productRegions[0] : null;
   const regionalComparison = buildRegionalComparison(regionData);
   const concentration = buildConcentrationAnalysis(productData);
+  const productRanking = buildProductRanking(productData);
   const dataQuality = buildDataQuality(productData, monthData.length > 0);
   const wantsRegionalComparison = ["compare", "comparar", "comparação", "versus"].some((word) => normalized.includes(word));
 
@@ -486,6 +490,15 @@ function createAnswer(question, productData = initialProducts, monthData = month
       title: insight?.title || "Ainda não há meses suficientes para comparar",
       body: insight ? `${insight.message} A comparação usa os dois meses mais recentes.` : "Conecte uma fonte com pelo menos dois meses de vendas.",
       highlight: insight ? `${insight.change_percent >= 0 ? "+" : ""}${insight.change_percent}% no último mês` : "Histórico necessário",
+    };
+  }
+
+  if (normalized.includes("top 3") || normalized.includes("ranking") || (normalized.includes("3") && normalized.includes("líder"))) {
+    return {
+      eyebrow: "Ranking calculado no navegador",
+      title: `${productRanking[0].name} lidera o top 3`,
+      body: productRanking.map((product) => `${product.position}º ${product.name} (${formatMoney(product.revenue)})`).join("; ") + ".",
+      highlight: `${formatMoney(productRanking[0].revenue)} do líder`,
     };
   }
 
@@ -915,6 +928,7 @@ function ReportsView({ products, regions, regionTrends, summary, monthlyData, mo
   const bestProduct = [...products].sort((a, b) => b.revenue - a.revenue)[0];
   const regionalComparison = buildRegionalComparison(regions);
   const concentration = buildConcentrationAnalysis(products);
+  const productRanking = buildProductRanking(products);
 
   return (
     <div className="reports-page">
@@ -955,6 +969,25 @@ function ReportsView({ products, regions, regionTrends, summary, monthlyData, mo
           </div>
         </section>
       )}
+
+      <section className="report-panel product-ranking" aria-label="Ranking dos três produtos com maior receita">
+        <div className="report-panel-head">
+          <div><span>Top 3</span><h2>Produtos líderes por receita</h2></div>
+          <small>{periodLabel}</small>
+        </div>
+        <div className="ranking-grid">
+          {productRanking.map((product) => (
+            <article className={`ranking-item position-${product.position}`} key={product.name}>
+              <span className="ranking-position">{product.position}º</span>
+              <div>
+                <strong>{product.name}</strong>
+                <small>{product.category} · {formatNumber(product.units)} unidades</small>
+              </div>
+              <strong>{formatMoney(product.revenue)}</strong>
+            </article>
+          ))}
+        </div>
+      </section>
 
       <MonthlyTrend data={monthlyData} forecast={monthlyForecast} insight={monthlyInsight} goal={monthlyGoal} onGoalChange={onGoalChange} />
 

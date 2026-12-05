@@ -261,6 +261,21 @@ def comparar_regioes(conexao, onde, valores, regioes):
     }
 
 
+def listar_ranking_produtos(conexao, onde, valores, limite=3):
+    """Organiza os produtos pela receita e acrescenta a posição de cada um."""
+    linhas = conexao.execute(
+        f"""
+        SELECT produto, categoria, SUM(unidades) AS unidades, SUM(receita) AS receita
+        FROM vendas{onde}
+        GROUP BY produto, categoria
+        ORDER BY receita DESC
+        LIMIT ?
+        """,
+        [*valores, limite],
+    ).fetchall()
+    return [dict(linha) | {"position": indice} for indice, linha in enumerate(linhas, 1)]
+
+
 def analisar_concentracao(produto, receita_produto, receita_total):
     """Classifica quanto a receita depende do produto líder."""
     participacao = round((receita_produto / receita_total) * 100) if receita_total else 0
@@ -901,6 +916,7 @@ def ask():
         tendencias_regioes = calcular_tendencias_regioes(conexao)
         meses = listar_meses_ano_atual(conexao, regiao_consultada)
         qualidade = analisar_qualidade_banco(conexao)
+        ranking_produtos = listar_ranking_produtos(conexao, onde, valores)
 
     previsao = calcular_previsao_mensal(meses)
     tendencia = detectar_variacao_mensal(meses)
@@ -996,6 +1012,18 @@ def ask():
             "body": f"{tendencia['message']} A comparação usa os dois meses mais recentes." if tendencia else "Conecte uma fonte com pelo menos dois meses de vendas.",
             "highlight": f"{tendencia['change_percent']:+d}% no último mês" if tendencia else "Histórico necessário",
         }
+    elif "top 3" in text or "ranking" in text or ("3" in text and "lider" in text):
+        primeiro = ranking_produtos[0]
+        itens = "; ".join(
+            f"{item['position']}º {item['produto']} ({moeda(item['receita'])})"
+            for item in ranking_produtos
+        )
+        answer = {
+            "eyebrow": "Ranking calculado em Python",
+            "title": f"{primeiro['produto']} lidera o top 3",
+            "body": itens + ".",
+            "highlight": f"{moeda(primeiro['receita'])} do líder",
+        }
     elif "quantos" in text and "produto" in text:
         answer = {
             "eyebrow": "Contagem SQL de produtos",
@@ -1051,6 +1079,7 @@ def ask():
         "region_comparison": comparacao_regional,
         "concentration": concentracao,
         "data_quality": qualidade,
+        "product_ranking": ranking_produtos,
     })
 
 
