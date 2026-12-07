@@ -228,6 +228,23 @@ class HistoricoVendasTest(unittest.TestCase):
         self.assertEqual(comparacao["other"]["produto"], "Smartwatch Pulse")
         self.assertGreater(comparacao["difference"], 0)
 
+    def test_copiloto_calcula_receita_por_unidade(self):
+        conteudo = self.client.post(
+            "/api/ask",
+            json={
+                "question": "Qual produto tem maior receita por unidade?",
+                "period": "month",
+            },
+        ).get_json()
+
+        lider = conteudo["unit_revenue_leader"]
+        self.assertEqual(
+            conteudo["answer"]["eyebrow"],
+            "Receita por unidade calculada em Python",
+        )
+        self.assertEqual(lider["produto"], "Fone Wave Pro")
+        self.assertGreater(lider["receita_por_unidade"], 0)
+
     def test_concentracao_alta_quando_um_produto_domina_a_receita(self):
         analise = datascope.analisar_concentracao("Fone", 600, 1000)
 

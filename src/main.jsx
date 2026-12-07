@@ -5,6 +5,7 @@ import { buildDataQuality } from "./quality.js";
 import { buildSalesReportCsv } from "./report.js";
 import { buildProductRanking } from "./ranking.js";
 import { buildProductComparison } from "./comparison.js";
+import { buildUnitRevenueRanking } from "./unitRevenue.js";
 import {
   ArrowUpRight,
   BarChart3,
@@ -108,6 +109,7 @@ const queryExamples = [
   "Qual produto vendeu mais este mês?",
   "Quais são os 3 produtos líderes?",
   "Compare Fone Wave Pro e Smartwatch Pulse",
+  "Qual produto tem maior receita por unidade?",
   "Qual a previsão do próximo mês?",
   "As vendas estão crescendo?",
   "Quanto falta para bater a meta?",
@@ -124,6 +126,7 @@ const chatSuggestions = [
   "Qual produto vendeu mais?",
   "Quais são os 3 produtos líderes?",
   "Compare Fone Wave Pro e Smartwatch Pulse",
+  "Qual produto tem maior receita por unidade?",
   "Qual produto vendeu menos?",
   "Quantos produtos existem?",
   "Qual categoria lidera a receita?",
@@ -417,6 +420,7 @@ function createAnswer(question, productData = initialProducts, monthData = month
   const concentration = buildConcentrationAnalysis(productData);
   const productRanking = buildProductRanking(productData);
   const productComparison = buildProductComparison(productData, question);
+  const unitRevenueLeader = buildUnitRevenueRanking(productData)[0];
   const dataQuality = buildDataQuality(productData, monthData.length > 0);
   const wantsRegionalComparison = ["compare", "comparar", "comparação", "versus"].some((word) => normalized.includes(word));
 
@@ -512,6 +516,15 @@ function createAnswer(question, productData = initialProducts, monthData = month
       title: `${productRanking[0].name} lidera o top 3`,
       body: productRanking.map((product) => `${product.position}º ${product.name} (${formatMoney(product.revenue)})`).join("; ") + ".",
       highlight: `${formatMoney(productRanking[0].revenue)} do líder`,
+    };
+  }
+
+  if (normalized.includes("por unidade") || normalized.includes("ticket médio") || normalized.includes("valor médio")) {
+    return {
+      eyebrow: "Receita por unidade",
+      title: unitRevenueLeader ? `${unitRevenueLeader.name} tem o maior valor por unidade` : "Ainda não há unidades para calcular",
+      body: unitRevenueLeader ? `A conta divide ${formatMoney(unitRevenueLeader.revenue)} por ${formatNumber(unitRevenueLeader.units)} unidades vendidas.` : "Conecte uma fonte que informe unidades vendidas.",
+      highlight: unitRevenueLeader ? `${formatMoney(unitRevenueLeader.revenuePerUnit)} por unidade` : "Unidades necessárias",
     };
   }
 
@@ -1060,7 +1073,7 @@ function ReportsView({ products, regions, regionTrends, summary, monthlyData, mo
         </div>
         <div className="table-scroll">
           <table className="product-table">
-            <thead><tr><th>Produto</th><th>Categoria</th><th>Unidades</th><th>Receita</th><th>Participação</th></tr></thead>
+            <thead><tr><th>Produto</th><th>Categoria</th><th>Unidades</th><th>Receita</th><th>Receita/unidade</th><th>Participação</th></tr></thead>
             <tbody>
               {[...products].sort((a, b) => b.revenue - a.revenue).map((product) => (
                 <tr key={product.name}>
@@ -1068,6 +1081,7 @@ function ReportsView({ products, regions, regionTrends, summary, monthlyData, mo
                   <td>{product.category}</td>
                   <td>{formatNumber(product.units)}</td>
                   <td>{formatMoney(product.revenue)}</td>
+                  <td>{product.units ? formatMoney(product.revenue / product.units) : "—"}</td>
                   <td>{summary.revenue ? Math.round((product.revenue / summary.revenue) * 100) : 0}%</td>
                 </tr>
               ))}

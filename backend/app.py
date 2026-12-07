@@ -301,6 +301,23 @@ def comparar_produtos(conexao, onde, valores, texto):
     }
 
 
+def encontrar_lider_receita_por_unidade(conexao, onde, valores):
+    """Encontra o produto com maior receita média por unidade vendida."""
+    linha = conexao.execute(
+        f"""
+        SELECT produto, categoria, SUM(unidades) AS unidades, SUM(receita) AS receita,
+               SUM(receita) / NULLIF(SUM(unidades), 0) AS receita_por_unidade
+        FROM vendas{onde}
+        GROUP BY produto, categoria
+        HAVING SUM(unidades) > 0
+        ORDER BY receita_por_unidade DESC
+        LIMIT 1
+        """,
+        valores,
+    ).fetchone()
+    return dict(linha) if linha else None
+
+
 def analisar_concentracao(produto, receita_produto, receita_total):
     """Classifica quanto a receita depende do produto líder."""
     participacao = round((receita_produto / receita_total) * 100) if receita_total else 0
@@ -946,6 +963,7 @@ def ask():
             palavra in text for palavra in ("compare", "comparar", "comparacao", "versus")
         )
         comparacao_produtos = comparar_produtos(conexao, onde, valores, text) if quer_comparar else None
+        lider_receita_unidade = encontrar_lider_receita_por_unidade(conexao, onde, valores)
 
     previsao = calcular_previsao_mensal(meses)
     tendencia = detectar_variacao_mensal(meses)
@@ -1062,6 +1080,13 @@ def ask():
             "body": itens + ".",
             "highlight": f"{moeda(primeiro['receita'])} do líder",
         }
+    elif "por unidade" in text or "ticket medio" in text or "valor medio" in text:
+        answer = {
+            "eyebrow": "Receita por unidade calculada em Python",
+            "title": f"{lider_receita_unidade['produto']} tem o maior valor por unidade" if lider_receita_unidade else "Ainda não há unidades para calcular",
+            "body": f"A conta divide {moeda(lider_receita_unidade['receita'])} por {lider_receita_unidade['unidades']:g} unidades vendidas." if lider_receita_unidade else "Conecte uma fonte que informe unidades vendidas.",
+            "highlight": f"{moeda(lider_receita_unidade['receita_por_unidade'])} por unidade" if lider_receita_unidade else "Unidades necessárias",
+        }
     elif "quantos" in text and "produto" in text:
         answer = {
             "eyebrow": "Contagem SQL de produtos",
@@ -1119,6 +1144,7 @@ def ask():
         "data_quality": qualidade,
         "product_ranking": ranking_produtos,
         "product_comparison": comparacao_produtos,
+        "unit_revenue_leader": lider_receita_unidade,
     })
 
 
