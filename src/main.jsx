@@ -4,6 +4,7 @@ import { parseSalesCsv } from "./csv.js";
 import { buildDataQuality } from "./quality.js";
 import { buildSalesReportCsv } from "./report.js";
 import { buildProductRanking } from "./ranking.js";
+import { buildProductComparison } from "./comparison.js";
 import {
   ArrowUpRight,
   BarChart3,
@@ -106,6 +107,7 @@ const monthlyGoalStorageKey = "datascope-monthly-goal";
 const queryExamples = [
   "Qual produto vendeu mais este mês?",
   "Quais são os 3 produtos líderes?",
+  "Compare Fone Wave Pro e Smartwatch Pulse",
   "Qual a previsão do próximo mês?",
   "As vendas estão crescendo?",
   "Quanto falta para bater a meta?",
@@ -121,6 +123,7 @@ const queryExamples = [
 const chatSuggestions = [
   "Qual produto vendeu mais?",
   "Quais são os 3 produtos líderes?",
+  "Compare Fone Wave Pro e Smartwatch Pulse",
   "Qual produto vendeu menos?",
   "Quantos produtos existem?",
   "Qual categoria lidera a receita?",
@@ -413,8 +416,18 @@ function createAnswer(question, productData = initialProducts, monthData = month
   const regionalComparison = buildRegionalComparison(regionData);
   const concentration = buildConcentrationAnalysis(productData);
   const productRanking = buildProductRanking(productData);
+  const productComparison = buildProductComparison(productData, question);
   const dataQuality = buildDataQuality(productData, monthData.length > 0);
   const wantsRegionalComparison = ["compare", "comparar", "comparação", "versus"].some((word) => normalized.includes(word));
+
+  if (wantsRegionalComparison && productComparison) {
+    return {
+      eyebrow: "Comparação de produtos",
+      title: `${productComparison.leader.name} lidera a comparação`,
+      body: `${productComparison.leader.name} gerou ${formatMoney(productComparison.leader.revenue)}, contra ${formatMoney(productComparison.other.revenue)} de ${productComparison.other.name}. A diferença foi de ${formatMoney(productComparison.difference)}.`,
+      highlight: `${productComparison.differencePercent}% a mais`,
+    };
+  }
 
   if (wantsRegionalComparison && regionalComparison) {
     return {

@@ -210,6 +210,24 @@ class HistoricoVendasTest(unittest.TestCase):
         self.assertGreaterEqual(ranking[0]["receita"], ranking[1]["receita"])
         self.assertGreaterEqual(ranking[1]["receita"], ranking[2]["receita"])
 
+    def test_copiloto_compara_dois_produtos(self):
+        conteudo = self.client.post(
+            "/api/ask",
+            json={
+                "question": "Compare Fone Wave Pro e Smartwatch Pulse",
+                "period": "month",
+            },
+        ).get_json()
+
+        comparacao = conteudo["product_comparison"]
+        self.assertEqual(
+            conteudo["answer"]["eyebrow"],
+            "Comparação de produtos calculada em Python",
+        )
+        self.assertEqual(comparacao["leader"]["produto"], "Fone Wave Pro")
+        self.assertEqual(comparacao["other"]["produto"], "Smartwatch Pulse")
+        self.assertGreater(comparacao["difference"], 0)
+
     def test_concentracao_alta_quando_um_produto_domina_a_receita(self):
         analise = datascope.analisar_concentracao("Fone", 600, 1000)
 

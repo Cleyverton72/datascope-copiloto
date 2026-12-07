@@ -276,6 +276,31 @@ def listar_ranking_produtos(conexao, onde, valores, limite=3):
     return [dict(linha) | {"position": indice} for indice, linha in enumerate(linhas, 1)]
 
 
+def comparar_produtos(conexao, onde, valores, texto):
+    """Compara os dois produtos citados na pergunta."""
+    linhas = conexao.execute(
+        f"""
+        SELECT produto, categoria, SUM(unidades) AS unidades, SUM(receita) AS receita
+        FROM vendas{onde}
+        GROUP BY produto, categoria
+        """,
+        valores,
+    ).fetchall()
+    mencionados = [dict(linha) for linha in linhas if normalizar(linha["produto"]) in texto]
+    if len(mencionados) < 2:
+        return None
+
+    lider, outro = sorted(mencionados, key=lambda item: item["receita"], reverse=True)[:2]
+    diferenca = lider["receita"] - outro["receita"]
+    percentual = round((diferenca / outro["receita"]) * 100) if outro["receita"] else 0
+    return {
+        "leader": lider,
+        "other": outro,
+        "difference": diferenca,
+        "difference_percent": percentual,
+    }
+
+
 def analisar_concentracao(produto, receita_produto, receita_total):
     """Classifica quanto a receita depende do produto líder."""
     participacao = round((receita_produto / receita_total) * 100) if receita_total else 0
@@ -917,6 +942,10 @@ def ask():
         meses = listar_meses_ano_atual(conexao, regiao_consultada)
         qualidade = analisar_qualidade_banco(conexao)
         ranking_produtos = listar_ranking_produtos(conexao, onde, valores)
+        quer_comparar = any(
+            palavra in text for palavra in ("compare", "comparar", "comparacao", "versus")
+        )
+        comparacao_produtos = comparar_produtos(conexao, onde, valores, text) if quer_comparar else None
 
     previsao = calcular_previsao_mensal(meses)
     tendencia = detectar_variacao_mensal(meses)
@@ -939,7 +968,16 @@ def ask():
             "period": periodo,
         })
 
-    if comparacao_regional:
+    if comparacao_produtos:
+        lider = comparacao_produtos["leader"]
+        outro = comparacao_produtos["other"]
+        answer = {
+            "eyebrow": "Comparação de produtos calculada em Python",
+            "title": f"{lider['produto']} lidera a comparação",
+            "body": f"{lider['produto']} gerou {moeda(lider['receita'])}, contra {moeda(outro['receita'])} de {outro['produto']}. A diferença foi de {moeda(comparacao_produtos['difference'])}.",
+            "highlight": f"{comparacao_produtos['difference_percent']}% a mais",
+        }
+    elif comparacao_regional:
         lider = comparacao_regional["leader"]
         outra = comparacao_regional["other"]
         answer = {
@@ -1080,6 +1118,7 @@ def ask():
         "concentration": concentracao,
         "data_quality": qualidade,
         "product_ranking": ranking_produtos,
+        "product_comparison": comparacao_produtos,
     })
 
 
