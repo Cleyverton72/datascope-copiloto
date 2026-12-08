@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: datascope-api
+    runtime: docker
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATASCOPE_ENV
+        value: production
+      - key: DATASCOPE_DB
+        value: /tmp/datascope/datascope.db
+      - key: DATASCOPE_ALLOWED_ORIGINS
+        value: https://datascope-copiloto-20261126.cleytonbanhos261610.chatgpt.site

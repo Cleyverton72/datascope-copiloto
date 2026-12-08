@@ -80,8 +80,20 @@ class HistoricoVendasTest(unittest.TestCase):
         conteudo = self.client.get("/api/health").get_json()
 
         self.assertEqual(conteudo["status"], "ok")
-        self.assertEqual(conteudo["version"], "30")
+        self.assertEqual(conteudo["version"], "31")
+        self.assertEqual(conteudo["version"], datascope.API_VERSION)
         self.assertIn("environment", conteudo)
+
+    def test_banco_cria_a_pasta_configurada_quando_necessario(self):
+        caminho_anterior = datascope.DATABASE_PATH
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho_novo = Path(pasta) / "dados" / "datascope.db"
+            try:
+                datascope.DATABASE_PATH = caminho_novo
+                datascope.preparar_banco()
+                self.assertTrue(caminho_novo.exists())
+            finally:
+                datascope.DATABASE_PATH = caminho_anterior
 
     def test_meta_mensal_mostra_o_progresso(self):
         conteudo = self.client.get("/api/reports/monthly").get_json()

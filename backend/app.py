@@ -26,6 +26,7 @@ CORS(app, resources={r"/api/*": {"origins": ORIGENS_PERMITIDAS or ["*"]}})
 BASE_DIR = Path(__file__).resolve().parent
 DATABASE_PATH = Path(os.environ.get("DATASCOPE_DB", BASE_DIR / "datascope.db"))
 META_RECEITA_MENSAL = 500_000
+API_VERSION = "31"
 
 TOTAIS_DEMO = [
     {"produto": "Fone Wave Pro", "categoria": "Áudio", "regiao": "Sudeste", "mes": (412, 134960), "anterior": (366, 120000), "retrasado": (350, 116080), "ano": (4380, 1436640)},
@@ -106,6 +107,7 @@ def criar_historico_demo():
 
 def conectar():
     """Abre o banco e permite acessar cada coluna pelo nome."""
+    DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
     conexao = sqlite3.connect(DATABASE_PATH, factory=ConexaoSQLite)
     conexao.row_factory = sqlite3.Row
     return conexao
@@ -604,7 +606,7 @@ def health():
         "database": "SQLite",
         "records": registros,
         "environment": os.environ.get("DATASCOPE_ENV", "development"),
-        "version": "30",
+        "version": API_VERSION,
     })
 
 

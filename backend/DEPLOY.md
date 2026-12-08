@@ -2,6 +2,17 @@
 
 O backend está preparado para hospedagem com Docker.
 
+## Render
+
+O arquivo `render.yaml`, na raiz do projeto, descreve um serviço gratuito de
+teste. Ele usa o `Dockerfile` da pasta `backend` e verifica a rota
+`/api/health` durante a publicação.
+
+No plano gratuito, o SQLite fica em armazenamento temporário. Quando o serviço
+reiniciar, os dados de demonstração serão criados novamente. Para guardar
+arquivos enviados de forma permanente, será necessário usar um disco pago ou
+trocar o SQLite por um banco persistente.
+
 ## Variáveis necessárias
 
 - `PORT`: porta entregue pelo servidor.
