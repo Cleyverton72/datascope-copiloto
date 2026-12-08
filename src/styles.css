@@ -191,6 +191,12 @@ button { cursor: pointer; }
 .concentration-score strong { color: #16845f; font-size: 28px; }
 .concentration-card.attention .concentration-score strong { color: #a66a00; }
 .concentration-card.high .concentration-score strong { color: #b53d55; }
+.attention-card { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px; padding: 18px 20px; background: #fff8e8; border: 1px solid #f1dfad; border-radius: 14px; }
+.attention-icon { display: grid; place-items: center; width: 44px; height: 44px; color: #a66a00; background: #ffebba; border-radius: 12px; }
+.attention-card div > span { color: #94620a; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.attention-card h2 { margin: 4px 0; color: #293247; font-size: 17px; }
+.attention-card p { margin: 0; color: #697286; font-size: 13px; }
+.attention-card > strong { color: #a66a00; font-size: 18px; white-space: nowrap; }
 .concentration-score small { margin-top: 2px; color: #7d899a; font-size: 12px; }
 .report-layout { display: grid; grid-template-columns: 1.35fr .65fr; gap: 14px; }
 .report-panel { background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 5px 18px rgba(23,32,51,.035); }
@@ -500,6 +506,8 @@ button { cursor: pointer; }
   .connection-summary { width: 100%; }
   .report-kpis { grid-template-columns: 1fr; }
   .concentration-card { grid-template-columns: auto 1fr; }
+  .attention-card { grid-template-columns: auto 1fr; }
+  .attention-card > strong { grid-column: 2; }
   .ranking-grid { grid-template-columns: 1fr; }
   .concentration-score { grid-column: 2; padding: 0; border: 0; text-align: left; }
   .chat-heading { align-items: flex-start; flex-direction: column; }

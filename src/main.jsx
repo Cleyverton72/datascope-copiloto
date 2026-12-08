@@ -6,6 +6,7 @@ import { buildSalesReportCsv } from "./report.js";
 import { buildProductRanking } from "./ranking.js";
 import { buildProductComparison } from "./comparison.js";
 import { buildUnitRevenueRanking } from "./unitRevenue.js";
+import { buildProductAttention } from "./attention.js";
 import {
   ArrowUpRight,
   BarChart3,
@@ -110,6 +111,7 @@ const queryExamples = [
   "Quais são os 3 produtos líderes?",
   "Compare Fone Wave Pro e Smartwatch Pulse",
   "Qual produto tem maior receita por unidade?",
+  "Qual produto precisa de atenção?",
   "Qual a previsão do próximo mês?",
   "As vendas estão crescendo?",
   "Quanto falta para bater a meta?",
@@ -127,6 +129,7 @@ const chatSuggestions = [
   "Quais são os 3 produtos líderes?",
   "Compare Fone Wave Pro e Smartwatch Pulse",
   "Qual produto tem maior receita por unidade?",
+  "Qual produto precisa de atenção?",
   "Qual produto vendeu menos?",
   "Quantos produtos existem?",
   "Qual categoria lidera a receita?",
@@ -421,6 +424,7 @@ function createAnswer(question, productData = initialProducts, monthData = month
   const productRanking = buildProductRanking(productData);
   const productComparison = buildProductComparison(productData, question);
   const unitRevenueLeader = buildUnitRevenueRanking(productData)[0];
+  const productAttention = buildProductAttention(productData);
   const dataQuality = buildDataQuality(productData, monthData.length > 0);
   const wantsRegionalComparison = ["compare", "comparar", "comparação", "versus"].some((word) => normalized.includes(word));
 
@@ -525,6 +529,15 @@ function createAnswer(question, productData = initialProducts, monthData = month
       title: unitRevenueLeader ? `${unitRevenueLeader.name} tem o maior valor por unidade` : "Ainda não há unidades para calcular",
       body: unitRevenueLeader ? `A conta divide ${formatMoney(unitRevenueLeader.revenue)} por ${formatNumber(unitRevenueLeader.units)} unidades vendidas.` : "Conecte uma fonte que informe unidades vendidas.",
       highlight: unitRevenueLeader ? `${formatMoney(unitRevenueLeader.revenuePerUnit)} por unidade` : "Unidades necessárias",
+    };
+  }
+
+  if (normalized.includes("precisa de atenção") || normalized.includes("abaixo da média") || normalized.includes("pior desempenho")) {
+    return {
+      eyebrow: "Oportunidade de melhoria",
+      title: productAttention ? `${productAttention.product.name} precisa de atenção` : "Ainda não há produtos para analisar",
+      body: productAttention ? `O produto gerou ${formatMoney(productAttention.product.revenue)}. A média dos produtos foi ${formatMoney(productAttention.averageRevenue)}.` : "Conecte uma fonte de vendas para calcular a média.",
+      highlight: productAttention ? `${productAttention.gapPercent}% abaixo da média` : "Dados necessários",
     };
   }
 
@@ -955,6 +968,7 @@ function ReportsView({ products, regions, regionTrends, summary, monthlyData, mo
   const regionalComparison = buildRegionalComparison(regions);
   const concentration = buildConcentrationAnalysis(products);
   const productRanking = buildProductRanking(products);
+  const productAttention = buildProductAttention(products);
 
   return (
     <div className="reports-page">
@@ -993,6 +1007,18 @@ function ReportsView({ products, regions, regionTrends, summary, monthlyData, mo
             <strong>{concentration.sharePercent}%</strong>
             <small>produto líder</small>
           </div>
+        </section>
+      )}
+
+      {productAttention && (
+        <section className="attention-card" aria-label="Produto que precisa de atenção">
+          <span className="attention-icon"><Package size={25} /></span>
+          <div>
+            <span>Oportunidade de melhoria</span>
+            <h2>{productAttention.product.name} está abaixo da média</h2>
+            <p>Receita de {formatMoney(productAttention.product.revenue)}, enquanto a média dos produtos é {formatMoney(productAttention.averageRevenue)}.</p>
+          </div>
+          <strong>{productAttention.gapPercent}% abaixo</strong>
         </section>
       )}
 

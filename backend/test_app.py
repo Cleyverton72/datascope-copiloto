@@ -245,6 +245,20 @@ class HistoricoVendasTest(unittest.TestCase):
         self.assertEqual(lider["produto"], "Fone Wave Pro")
         self.assertGreater(lider["receita_por_unidade"], 0)
 
+    def test_copiloto_encontra_produto_abaixo_da_media(self):
+        conteudo = self.client.post(
+            "/api/ask",
+            json={"question": "Qual produto precisa de atenção?", "period": "month"},
+        ).get_json()
+
+        analise = conteudo["product_attention"]
+        self.assertEqual(
+            conteudo["answer"]["eyebrow"],
+            "Oportunidade de melhoria calculada em Python",
+        )
+        self.assertEqual(analise["product"]["produto"], "Mouse Move")
+        self.assertGreater(analise["gap_percent"], 0)
+
     def test_concentracao_alta_quando_um_produto_domina_a_receita(self):
         analise = datascope.analisar_concentracao("Fone", 600, 1000)
 

@@ -318,6 +318,32 @@ def encontrar_lider_receita_por_unidade(conexao, onde, valores):
     return dict(linha) if linha else None
 
 
+def analisar_produto_atencao(conexao, onde, valores):
+    """Encontra o produto com menor receita e compara com a média."""
+    linhas = conexao.execute(
+        f"""
+        SELECT produto, categoria, SUM(unidades) AS unidades, SUM(receita) AS receita
+        FROM vendas{onde}
+        GROUP BY produto, categoria
+        ORDER BY receita ASC
+        """,
+        valores,
+    ).fetchall()
+    if not linhas:
+        return None
+
+    produtos = [dict(linha) for linha in linhas]
+    media = sum(produto["receita"] for produto in produtos) / len(produtos)
+    produto = produtos[0]
+    diferenca = max(media - produto["receita"], 0)
+    return {
+        "product": produto,
+        "average_revenue": media,
+        "gap": diferenca,
+        "gap_percent": round((diferenca / media) * 100) if media else 0,
+    }
+
+
 def analisar_concentracao(produto, receita_produto, receita_total):
     """Classifica quanto a receita depende do produto líder."""
     participacao = round((receita_produto / receita_total) * 100) if receita_total else 0
@@ -964,6 +990,7 @@ def ask():
         )
         comparacao_produtos = comparar_produtos(conexao, onde, valores, text) if quer_comparar else None
         lider_receita_unidade = encontrar_lider_receita_por_unidade(conexao, onde, valores)
+        produto_atencao = analisar_produto_atencao(conexao, onde, valores)
 
     previsao = calcular_previsao_mensal(meses)
     tendencia = detectar_variacao_mensal(meses)
@@ -1087,6 +1114,13 @@ def ask():
             "body": f"A conta divide {moeda(lider_receita_unidade['receita'])} por {lider_receita_unidade['unidades']:g} unidades vendidas." if lider_receita_unidade else "Conecte uma fonte que informe unidades vendidas.",
             "highlight": f"{moeda(lider_receita_unidade['receita_por_unidade'])} por unidade" if lider_receita_unidade else "Unidades necessárias",
         }
+    elif "precisa de atencao" in text or "abaixo da media" in text or "pior desempenho" in text:
+        answer = {
+            "eyebrow": "Oportunidade de melhoria calculada em Python",
+            "title": f"{produto_atencao['product']['produto']} precisa de atenção" if produto_atencao else "Ainda não há produtos para analisar",
+            "body": f"O produto gerou {moeda(produto_atencao['product']['receita'])}. A média dos produtos foi {moeda(produto_atencao['average_revenue'])}." if produto_atencao else "Conecte uma fonte de vendas para calcular a média.",
+            "highlight": f"{produto_atencao['gap_percent']}% abaixo da média" if produto_atencao else "Dados necessários",
+        }
     elif "quantos" in text and "produto" in text:
         answer = {
             "eyebrow": "Contagem SQL de produtos",
@@ -1145,6 +1179,7 @@ def ask():
         "product_ranking": ranking_produtos,
         "product_comparison": comparacao_produtos,
         "unit_revenue_leader": lider_receita_unidade,
+        "product_attention": produto_atencao,
     })
 
 
