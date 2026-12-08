@@ -16,7 +16,12 @@ from flask import Flask, jsonify, request
 from flask_cors import CORS
 
 app = Flask(__name__)
-CORS(app)
+ORIGENS_PERMITIDAS = [
+    origem.strip()
+    for origem in os.environ.get("DATASCOPE_ALLOWED_ORIGINS", "*").split(",")
+    if origem.strip()
+]
+CORS(app, resources={r"/api/*": {"origins": ORIGENS_PERMITIDAS or ["*"]}})
 
 BASE_DIR = Path(__file__).resolve().parent
 DATABASE_PATH = Path(os.environ.get("DATASCOPE_DB", BASE_DIR / "datascope.db"))
@@ -593,7 +598,14 @@ def health():
     """Confirma que a API e o banco SQL estão funcionando."""
     with conectar() as conexao:
         registros = conexao.execute("SELECT COUNT(*) FROM vendas").fetchone()[0]
-    return jsonify({"status": "ok", "servico": "DataScope API", "database": "SQLite", "records": registros})
+    return jsonify({
+        "status": "ok",
+        "servico": "DataScope API",
+        "database": "SQLite",
+        "records": registros,
+        "environment": os.environ.get("DATASCOPE_ENV", "development"),
+        "version": "30",
+    })
 
 
 @app.get("/api/sql/status")
@@ -1187,4 +1199,5 @@ preparar_banco()
 
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5000)
+    porta = int(os.environ.get("PORT", "5000"))
+    app.run(debug=os.environ.get("DATASCOPE_ENV") != "production", host="0.0.0.0", port=porta)

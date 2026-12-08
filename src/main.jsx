@@ -145,7 +145,9 @@ const chatSuggestions = [
   "Meus dados têm algum problema?",
 ];
 
-const apiUrl = import.meta.env.DEV ? "http://localhost:5000" : "";
+const configuredApiUrl = String(import.meta.env.VITE_API_URL || "").trim().replace(/\/$/, "");
+const apiUrl = configuredApiUrl || (import.meta.env.DEV ? "http://localhost:5000" : "");
+const apiConfigured = Boolean(apiUrl);
 
 function formatMoney(value) {
   return new Intl.NumberFormat("pt-BR", {
@@ -692,7 +694,7 @@ function MetricCard({ icon: Icon, label, value, change, tone }) {
   );
 }
 
-function SourcesView({ fileName, apiStatus, salesApiSynced, productCount, quality, syncing, onFile, onSync, onBack }) {
+function SourcesView({ fileName, apiStatus, apiInfo, salesApiSynced, productCount, quality, syncing, onFile, onSync, onBack }) {
   return (
     <div className="sources-page">
       <section className="sources-hero">
@@ -732,7 +734,7 @@ function SourcesView({ fileName, apiStatus, salesApiSynced, productCount, qualit
           <div className="source-detail-head">
             <span className="source-detail-icon sql"><Database size={24} /></span>
             <span className={`status-pill ${apiStatus === "online" ? "connected" : "waiting"}`}>
-              <i /> {apiStatus === "online" ? "Conectado" : "Aguardando Python"}
+              <i /> {apiStatus === "online" ? "Conectado" : apiConfigured ? "Aguardando Python" : "Pronto para hospedar"}
             </span>
           </div>
           <span className="source-type">Banco de dados</span>
@@ -741,7 +743,7 @@ function SourcesView({ fileName, apiStatus, salesApiSynced, productCount, qualit
           <div className="source-data-box">
             <small>Tabela preparada</small>
             <strong>vendas</strong>
-            <span>{apiStatus === "online" ? "API Python respondendo" : "Disponível no modo local"}</span>
+            <span>{apiStatus === "online" ? `API v${apiInfo?.version || "30"} respondendo` : apiConfigured ? "Tentando conectar ao servidor" : "Configure o endereço da API online"}</span>
           </div>
           <button className="source-action secondary" onClick={onBack}>
             <BarChart3 size={17} /> Ver dados no painel
@@ -760,7 +762,7 @@ function SourcesView({ fileName, apiStatus, salesApiSynced, productCount, qualit
           <p>Recebe vendas de outro sistema e atualiza o SQLite e os gráficos.</p>
           <div className="source-data-box">
             <small>Conexão atual</small>
-            <strong>{apiStatus === "online" ? "Conector Python" : "Demonstração protegida"}</strong>
+            <strong>{apiStatus === "online" ? "Conector Python" : apiConfigured ? "Servidor configurado" : "Demonstração protegida"}</strong>
             <span>{salesApiSynced ? "Última sincronização concluída" : "Aguardando sincronização"}</span>
           </div>
           <button className="source-action primary" onClick={onSync} disabled={syncing}>
@@ -1209,6 +1211,7 @@ function App() {
   const [notice, setNotice] = useState("");
   const [noticeType, setNoticeType] = useState("success");
   const [apiStatus, setApiStatus] = useState("offline");
+  const [apiInfo, setApiInfo] = useState(null);
   const [salesApiSynced, setSalesApiSynced] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [activeView, setActiveView] = useState("overview");
@@ -1266,6 +1269,8 @@ function App() {
     fetch(`${apiUrl}/api/health`)
       .then(async (response) => {
         if (!response.ok) throw new Error("API indisponível");
+        const health = await response.json();
+        setApiInfo(health);
         setApiStatus("online");
         const productsResponse = await fetch(`${apiUrl}/api/sql/products?period=month`);
         if (!productsResponse.ok) return;
@@ -1284,7 +1289,10 @@ function App() {
         setHistoryAvailable(Boolean(result.history_available));
         setPeriod(result.period || (result.history_available ? "month" : "all"));
       })
-      .catch(() => setApiStatus("offline"));
+      .catch(() => {
+        setApiInfo(null);
+        setApiStatus("offline");
+      });
   }, []);
 
   useEffect(() => {
@@ -1683,6 +1691,7 @@ function App() {
             <SourcesView
               fileName={fileName}
               apiStatus={apiStatus}
+              apiInfo={apiInfo}
               salesApiSynced={salesApiSynced}
               productCount={products.length}
               quality={dataQuality}

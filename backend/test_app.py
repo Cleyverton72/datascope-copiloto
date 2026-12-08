@@ -76,6 +76,13 @@ class HistoricoVendasTest(unittest.TestCase):
         self.assertEqual(conteudo["insight"]["direction"], "up")
         self.assertIn("mês anterior", conteudo["insight"]["message"])
 
+    def test_saude_informa_ambiente_e_versao_da_api(self):
+        conteudo = self.client.get("/api/health").get_json()
+
+        self.assertEqual(conteudo["status"], "ok")
+        self.assertEqual(conteudo["version"], "30")
+        self.assertIn("environment", conteudo)
+
     def test_meta_mensal_mostra_o_progresso(self):
         conteudo = self.client.get("/api/reports/monthly").get_json()
         receita_atual = conteudo["months"][-1]["revenue"]
