@@ -26,7 +26,12 @@ python -m pip install -r requirements.txt
 python app.py
 ```
 
-A API cria automaticamente `backend/datascope.db` e a tabela `vendas`. Cada registro pode guardar a coluna `data_venda`, usada nos filtros **Este mês**, **Últimos 3 meses** e **Ano atual**. No modo local, o React identifica a API e envia as perguntas para consultas SQL. A interface publicada mantém o modo do navegador quando a API Python não estiver ligada.
+A API cria automaticamente `backend/datascope.db` e a tabela `vendas`. Cada registro pode guardar a coluna `data_venda`, usada nos filtros **Este mês**, **Últimos 3 meses** e **Ano atual**. No modo local, o React identifica a API e envia as perguntas para consultas SQL. Em produção, o React usa `VITE_API_URL` para conversar com o backend publicado no Render.
+
+## Endereços de produção
+
+- Interface React: `https://datascope-copiloto-20261126.cleytonbanhos261610.chatgpt.site`
+- API Python: `https://datascope-copiloto.onrender.com`
 
 ## Conectar uma API de vendas
 

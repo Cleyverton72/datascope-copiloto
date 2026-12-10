@@ -743,7 +743,7 @@ function SourcesView({ fileName, apiStatus, apiInfo, salesApiSynced, productCoun
           <div className="source-data-box">
             <small>Tabela preparada</small>
             <strong>vendas</strong>
-            <span>{apiStatus === "online" ? `API v${apiInfo?.version || "30"} respondendo` : apiConfigured ? "Tentando conectar ao servidor" : "Configure o endereço da API online"}</span>
+            <span>{apiStatus === "online" ? `API v${apiInfo?.version || "31"} respondendo` : apiConfigured ? "Tentando conectar ao servidor" : "Configure o endereço da API online"}</span>
           </div>
           <button className="source-action secondary" onClick={onBack}>
             <BarChart3 size={17} /> Ver dados no painel
