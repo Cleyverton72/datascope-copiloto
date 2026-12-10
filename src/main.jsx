@@ -1783,7 +1783,7 @@ function App() {
             <article className="panel chart-panel">
               <div className="panel-head">
                 <div><span className="panel-kicker">Desempenho</span><h2>Produtos mais vendidos</h2></div>
-                <button>Ver relatório <ArrowUpRight size={16} /></button>
+                <button onClick={() => navigateTo("reports")}>Ver relatório <ArrowUpRight size={16} /></button>
               </div>
               <div className="chart-area">
                 {visibleProducts.map((product) => (
